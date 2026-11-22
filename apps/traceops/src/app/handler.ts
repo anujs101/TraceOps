@@ -45,7 +45,8 @@ export type HandlerDeps = {
   log?: HandlerLog;
 };
 
-export const jobTrigger = (key: string): 'auto' | 'manual' => (key.endsWith(':auto') ? 'auto' : 'manual');
+/** `incident:<id>:auto` and `incident:<id>:reopen:<n>` come from the detector; `:manual:<uuid>` from a user. */
+export const jobTrigger = (key: string): 'auto' | 'manual' => (/:auto$|:reopen:\d+$/.test(key) ? 'auto' : 'manual');
 
 /** Whether a finished outcome should make the worker retry the job (persistence.md §2). */
 export function shouldRetry(o: InvestigationOutcome): boolean {

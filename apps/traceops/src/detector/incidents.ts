@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { Incident } from '@traceops/contracts';
 import { withTransaction, type Queryable } from '../db/pool.ts';
-import { autoJobKey, enqueueJob } from '../queue/enqueue.ts';
+import { autoJobKey, enqueueJob, reopenJobKey } from '../queue/enqueue.ts';
 
 export type TriggerEntry = Incident['trigger'][number];
 export type Severity = Incident['severity'];
@@ -42,7 +42,9 @@ export class IncidentManager {
    * Open (+ enqueue, in the same transaction), update the open one, or reopen a
    * recently resolved one. The partial unique index makes a duplicate open impossible;
    * a race on it falls back to updating the incident that won.
-   * Reopen keeps the contract-literal job key `incident:<id>:auto`, so it enqueues nothing new.
+   * Reopen (detection.md §4, v1.7) is a new episode: `started_at`/`detected_at` move to it,
+   * `first_started_at` stays, and it enqueues `incident:<id>:reopen:<reopen_count>` in the same
+   * transaction (a retried transaction repeats the same count, so the key stays idempotent).
    */
   async openOrUpdate(req: OpenRequest): Promise<OpenResult> {
     const fp = fingerprintOf(req.service, req.group);
@@ -68,10 +70,12 @@ export class IncidentManager {
         [fp, req.detectedAt, req.reopenWindowS]);
       if (recent.rows[0]) {
         const id: string = recent.rows[0].id;
-        await c.query(
+        const upd = await c.query(
           `UPDATE incidents SET status = 'open', resolved_at = NULL, reopen_count = reopen_count + 1,
-             "trigger" = $2::jsonb, severity = $3 WHERE id = $1`, [id, trigger, req.severity]);
-        const jobId = await this.enqueue(c, id, autoJobKey(id)); // conflicts with the original key → null
+             started_at = $4, detected_at = $5, "trigger" = $2::jsonb, severity = $3
+           WHERE id = $1 RETURNING reopen_count`,
+          [id, trigger, req.severity, req.startedAt, req.detectedAt]);
+        const jobId = await this.enqueue(c, id, reopenJobKey(id, upd.rows[0].reopen_count));
         return { action: 'reopened', incidentId: id, jobId };
       }
 

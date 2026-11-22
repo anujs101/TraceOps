@@ -42,6 +42,8 @@ describe('handler: pure rules', () => {
   it('trigger comes from the idempotency key', () => {
     expect(jobTrigger('incident:x:auto')).toBe('auto');
     expect(jobTrigger('incident:x:manual:5f0c')).toBe('manual');
+    expect(jobTrigger('incident:x:reopen:1')).toBe('auto'); // a reopen is detector-driven (v1.7)
+    expect(jobTrigger('incident:x:reopen:12')).toBe('auto');
   });
   it('retry only infrastructure failures (persistence.md §2)', () => {
     const o = (status: 'completed' | 'failed' | 'cancelled', error: string | null) => ({ status, error, toolCalls: 0, report: null });

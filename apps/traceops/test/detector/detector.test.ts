@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Incident } from '@traceops/contracts';
+import { deriveWindows, Incident } from '@traceops/contracts';
 import { PgInvestigationStore } from '../../src/db/store.ts';
 import { loadRuleConfig } from '../../src/detector/config.ts';
 import { Detector } from '../../src/detector/detector.ts';
@@ -125,22 +125,48 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       expect((await store.listIncidents())[0]!.status).toBe('resolved');
     };
 
-    it('firing again within the window reopens the SAME incident (reopen_count++), and the contract-literal job key enqueues nothing', async () => {
+    it('firing again within the window reopens the SAME incident as a new episode with its own job (v1.7)', async () => {
       const prom = new FixtureProm(); const d = make(prom);
       await resolveAt(prom, d);
       const [orig] = await store.listIncidents();
       await drive(d, prom, [BL, BL], 6 + 4); // ~60-75 s after resolve
       const list = await store.listIncidents();
       expect(list).toHaveLength(1);
-      expect(list[0]).toMatchObject({ id: orig!.id, status: 'open', reopen_count: 1, resolved_at: null, started_at: orig!.started_at });
-      expect(await jobs()).toHaveLength(1); // no re-investigation (see docs/proposals/detection-reopen-job-key.md)
+      expect(list[0]).toMatchObject({
+        id: orig!.id, status: 'open', reopen_count: 1, resolved_at: null,
+        first_started_at: orig!.first_started_at, // never changes
+        started_at: iso(10), detected_at: iso(11), // the new episode
+      });
+      expect(orig!.first_started_at).toBe(iso(0));
+      // detection.md §6: windows follow the current episode, not the quiet gap
+      expect(deriveWindows(list[0]!.started_at, iso(12)).incident.start).toBe(new Date(T0 + 10 * 15_000 - 120_000).toISOString());
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual([`incident:${orig!.id}:auto`, `incident:${orig!.id}:reopen:1`]);
     });
 
-    it('a second reopen increments again', async () => {
+    it('a second reopen increments again and enqueues :reopen:2', async () => {
       const prom = new FixtureProm(); const d = make(prom);
       await resolveAt(prom, d);
       await drive(d, prom, [BL, BL, OKS, OKS, OKS, OKS, BL, BL], 6);
-      expect((await store.listIncidents())[0]).toMatchObject({ status: 'open', reopen_count: 2 });
+      const [inc] = await store.listIncidents();
+      expect(inc).toMatchObject({ status: 'open', reopen_count: 2, first_started_at: iso(0), started_at: iso(12) });
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual(
+        [`incident:${inc!.id}:auto`, `incident:${inc!.id}:reopen:1`, `incident:${inc!.id}:reopen:2`]);
+    });
+
+    it('reopen + enqueue are one transaction: a failed enqueue leaves the incident resolved, the next tick reopens it', async () => {
+      let fail = false;
+      const mgr = new IncidentManager(db.pool, async (q, id, key) => { if (fail) throw new Error('enqueue boom'); return enqueueJob(q, id, key); });
+      const prom = new FixtureProm(); const d = make(prom, mgr);
+      await resolveAt(prom, d);
+      fail = true;
+      await drive(d, prom, [BL, BL], 6); // fires again; the reopen write fails
+      expect((await store.listIncidents())[0]).toMatchObject({ status: 'resolved', reopen_count: 0, started_at: iso(0) });
+      expect(await jobs()).toHaveLength(1);
+      fail = false;
+      await drive(d, prom, [BL], 8);
+      const [inc] = await store.listIncidents();
+      expect(inc).toMatchObject({ status: 'open', reopen_count: 1, started_at: iso(6), detected_at: iso(7) });
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual([`incident:${inc!.id}:auto`, `incident:${inc!.id}:reopen:1`]);
     });
 
     it('firing after the window opens a NEW incident with its own job', async () => {
