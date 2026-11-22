@@ -84,6 +84,45 @@ describe('GET endpoints', () => {
   });
 });
 
+describe('GET /api/incidents/summary (v1.7)', () => {
+  it('is its own route, not swallowed by /incidents/:id', async () => {
+    const r = await get('/api/incidents/summary');
+    expect(r.status).toBe(200);
+    expect(Array.isArray(r.body)).toBe(true);
+    expect(r.body).toHaveLength(1);
+    expect(r.body[0]).toMatchObject({ incident: { id: S1_INCIDENT.id }, investigation_count: 4, latest: { id: INV_RUNNING } });
+    expect((await get('/api/incidents/summary', { method: 'POST' })).status).toBe(405);
+  });
+
+  it('latest_report is null while the latest investigation runs', async () => {
+    expect((await get('/api/incidents/summary')).body[0].latest_report).toBeNull();
+  });
+
+  it('carries validation and top hypothesis once the latest investigation has a report', async () => {
+    const s = new MemoryStore();
+    await seedS1(s);
+    s.putInvestigation({ ...(await s.getInvestigation(INV_RUNNING))!, status: 'completed', finished_at: '2026-01-01T00:00:00.000Z' });
+    s.reports.set(INV_RUNNING, (await s.getReport(INV_VALIDATED))!);
+    const [row] = await s.listIncidentSummaries();
+    expect(row!.latest_report).toMatchObject({ validation: 'passed', repair_attempted: false });
+    expect(row!.latest_report!.top_hypothesis).toMatchObject({ id: 'hyp_1' });
+  });
+
+  it('a malformed stored report gives top_hypothesis null, never an error', async () => {
+    const s = new MemoryStore();
+    await seedS1(s);
+    s.putInvestigation({ ...(await s.getInvestigation(INV_RUNNING))!, status: 'completed', finished_at: '2026-01-01T00:00:00.000Z' });
+    s.reports.set(INV_RUNNING, { ...(await s.getReport(INV_VALIDATED))!, investigation_id: INV_RUNNING, report: { nonsense: true } });
+    const srv = await startApi(s, { port: 0 });
+    try {
+      const r = await fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/incidents/summary`);
+      expect(r.status).toBe(200);
+      const body = await r.json() as any;
+      expect(body[0].latest_report).toMatchObject({ validation: 'passed', top_hypothesis: null });
+    } finally { await new Promise<void>((x) => srv.close(() => x())); }
+  });
+});
+
 describe('POST endpoints', () => {
   it('rerun enqueues a manual job with the contract idempotency key', async () => {
     const r = await post(`/api/incidents/${S1_INCIDENT.id}/rerun`);

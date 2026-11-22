@@ -4,7 +4,7 @@
  * only what the worker would do; the API itself never writes reports or evidence.
  */
 import { randomUUID } from 'node:crypto';
-import type { Evidence, Incident, LlmCall } from '@traceops/contracts';
+import { ReportApi, type Evidence, type Incident, type LlmCall } from '@traceops/contracts';
 import type { ReportRow } from '../report/generate.ts';
 import type { EvidenceSink, IncidentSummary, InvestigationRow, InvestigationStore } from '../seams.ts';
 
@@ -25,9 +25,23 @@ export class MemoryStore implements InvestigationStore {
 
   // ── InvestigationStore ──
   async listIncidents() { return [...this.incidents.values()].sort((a, b) => b.detected_at.localeCompare(a.detected_at)); }
-  /** v1.7 seam. Stub until session I (docs/specs/I-ui-api.md §5.1) implements it. */
+  /** v1.7 seam (seams.ts): newest incident first; a report that does not parse as ReportApi gives top_hypothesis null. */
   async listIncidentSummaries(): Promise<IncidentSummary[]> {
-    throw new Error('listIncidentSummaries: not implemented yet (session I, contracts v1.7)');
+    return Promise.all((await this.listIncidents()).map(async (incident) => {
+      const invs = await this.listInvestigations(incident.id); // newest first
+      const latest = invs[0] ?? null;
+      const row = latest && latest.status !== 'running' ? await this.getReport(latest.id) : null;
+      const parsed = row ? ReportApi.safeParse(row.report) : null;
+      return {
+        incident, latest,
+        latest_report: row ? {
+          validation: row.validation,
+          repair_attempted: row.repair_attempted,
+          top_hypothesis: parsed?.success ? parsed.data.hypotheses[0] ?? null : null,
+        } : null,
+        investigation_count: invs.length,
+      };
+    }));
   }
   async getIncident(id: string) { return this.incidents.get(id) ?? null; }
   async listInvestigations(incidentId: string) {
