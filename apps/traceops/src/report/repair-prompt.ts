@@ -9,7 +9,7 @@ type Issue = ValidationResult['violations'][number];
 
 /** The rule behind each validator code, in imperative form (evidence-and-report.md §4). */
 export const RULES: Record<string, string> = {
-  V0: 'the report must match the schema exactly (required fields, field types, id formats such as obs_1 / hyp_1, at least one citation per observation, summary ≤ 600 characters, unique value keys)',
+  V0: 'the report must match the schema exactly (required fields, field types, id formats such as obs_1 / hyp_1, at least one citation per observation, a summary no longer than the length given in the violation message, unique value keys)',
   V1: 'cite only evidence ids that exist with status "ok", and every values[].evidence_id must also appear in that observation\'s evidence_ids; results with status empty, error or budget_exhausted are never cited in observations or the timeline, only named in gaps',
   V2: 'each values[] entry must copy the number exactly from the cited evidence field (a stats key shown in the evidence, or "series@<timestamp>")',
   V3: 'every number in prose is a {key} placeholder bound in that observation\'s values; every bound key is used in its statement; a hypothesis may only use placeholders of observations it cites; the summary has no numbers or placeholders',

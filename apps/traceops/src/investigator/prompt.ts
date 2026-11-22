@@ -113,7 +113,7 @@ export function buildReportSystemPrompt(incident: Incident, investigationStart: 
     HYPOTHESIS_RULES,
     EVIDENCE_STATUS_RULE,
     QUANTITY_RULES,
-    'Every value key is unique across the report and appears in its own statement. The summary contains no numbers.',
+    'Every value key is unique across the report and appears in its own statement. The summary contains no numbers and is at most about 450 characters (the hard limit is 600; stay well under it).',
     HYPOTHESIS_PLACEHOLDER_RULE,
     'Use "high" confidence only if the supporting observations cite both a prometheus and a loki evidence row.',
     `Ids: obs_1, obs_2, ... and hyp_1, hyp_2, ... Timeline "at": ISO 8601 UTC with milliseconds (e.g. ${w.incident.start}), inside a window you queried; every event cites evidence.`,
