@@ -47,3 +47,19 @@ These are recorded and not fixed. Each one is either a deliberate deferral or wa
   - **Wider case (code-review nit):** a heartbeat that **throws** (DB unreachable) only logs and never aborts. During a DB outage longer than the lease, the stale handler keeps running until the first heartbeat after recovery returns false. A fix would abort once the time since the last successful heartbeat approaches the lease.
 - **[H] The ~450-char summary target is untested live.** The investigator prompt asks for a summary of about 450 characters (600 is the hard V0 limit, v1.7), and the V0 repair text points at the measured length. Neither has been run against a live model. Its effect on real summary lengths is unknown until the next eval round. The baseline for comparison is 17 stored summaries, 395–605 chars, median 513 (`docs/proposals/report-summary-length.md`).
 - **[proposal] `log_volume`'s first point counts one step before the window.** Loki counts `(t − step, t]`, so the point at `start` includes up to one `step_s` (60 s in S1/S2) of lines from before the window. The v1.7 wording "the true count over the window" overstates this (`docs/proposals/tools-log-volume-boundary.md`).
+
+## Phase 1 close-out: DONE (2026-11-22)
+G, H and I are merged and verified on main: `/verify` typecheck clean x4, contracts 131, demo-service 16, app 616, web 67, 0 skipped. The real-stack smoke ran on the API and UI against compose Postgres, with no LLM and no scenario run. Remaining gaps:
+- **[proposal v1.8] `top_hypothesis: null` is ambiguous.** It means either "unparseable" or "zero hypotheses" (`docs/proposals/summary-report-parsed-flag.md`). The interim UI rule: passed + null → "No hypothesis", failed + null → "Report unreadable". Not seen on real data: all 17 stored reports parse and have at least one hypothesis.
+- **[proposal v1.8, fixed in the UI] `listInvestigations` order is not in the seam.** Pg returns oldest first. The incident page now sorts newest first itself (`2e7fcac`).
+- **"repair fixed" has never been seen on real data.** All 17 stored reports predate v1.7, and migration 002 gives them `attempts = []`. So no stored run has 2 attempts, and the line shows only in jsdom tests. The next live run is the first real check.
+- **The compose DB is now at migration 002** (applied by the smoke). The pre-002 backup is `~/TraceOps-video/db-before-002.dump`. Restore steps are in `docs/handoff/main.md`.
+- **Stored `validation` differs from the v1.7 re-validation.** The DB still says 6/17 passed, while `docs/runs/EVAL.md` re-validated under v1.7 flips `s1-20261119T104115Z` and `s1-20261119T174053Z` to failed (read-only re-validation). The UI shows the stored value.
+- **I-review nits, not fixed:**
+  - `apps/web/scripts/load-run.ts` parses `evidence.json`, `report.json` and `llm_calls.json` outside its try, so one bad run crashes the dev API (dev only).
+  - Chart shading is dropped when the incident split falls at or before the first point (`apps/web/src/ui/Chart.tsx`).
+  - The repair-fixed diff matches by rule+path only, so duplicate rule+path pairs collapse.
+  - `vite.config.ts` reads `.env` from cwd, not from `apps/web`.
+  - The sidebar "Updated hh:mm:ss" has no UTC suffix.
+  - The memory store has no `id` tie-break in its sorts.
+- **Sidebar off the list:** it is frozen once loaded, which is spec I's intent. It now retries every 10 s only while it has no data.

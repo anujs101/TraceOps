@@ -1,28 +1,47 @@
-# Handoff: main (close-out, after G + H merges), 2026-11-22
+# Handoff: main (Phase 1 close-out done: G + H + I merged), 2026-11-22
 
 ## Done and verified
-- `/verify` this turn on main `e22f667`, Postgres up, `TRACEOPS_DATABASE_URL` inline: typecheck clean in all 4 workspaces; tests contracts 131/131, demo-service 16/16, app 612/612, web 48/48; 0 skipped. VERIFIED.
-- Contracts v1.7 (9 items) applied in `b3436b2`, merged `d3e71d5`. Index: `docs/proposals/contracts-v1.7.md`.
-- Re-validation of all 17 stored reports under v1.7 is in `docs/runs/EVAL.md` ("Re-validated under v1.7"). `s1-20261119T104115Z` (shown as Validated in the video) and `s1-20261119T174053Z` flip from passed to failed (V3 timeline placeholders). Round 2 S1: 2/3 → 1/3. Round 3 is unchanged (S1 3/3, S2 0/3).
-- G merged `6032bb9`, with review fixes in `5055a97`:
-  - a lost lease closes its own row
-  - `finishInvestigation` only updates a running row
-  - `llm_calls` rows are kept after an abort
-  - `/s1-run` reads the new summary path
-- H merged `1118372`, with review fixes in `c3e5149`: the `log_volume` unit in the system prompt, and the V0 repair wording.
-- Integration `e22f667`: `store.ts` imports H's `ReportAttempt`; end-to-end test generate → Pg save → `getReport`.
-- contract-guardian and /code-review ran on G and on H. Every blocker was fixed, and each fix has a test that was red before the fix.
+- **`/verify` on main `2e0231f`** (Postgres up, `TRACEOPS_DATABASE_URL` inline): typecheck clean in all 4 workspaces; contracts 131/131, demo-service 16/16, app 616/616, web 67/67; 0 skipped. VERIFIED.
+- **I merged** as `1e698be` (`--no-ff` of `fix/I-ui-api`, which contains `session/I-ui-api`).
+  - contract-guardian: MERGEABLE, 0 blockers.
+  - /code-review: 3 important findings. 2 were fixed; the third (load-run crash, dev only) was logged in `docs/known-gaps.md`, along with the 5 nits.
+  - Fixes in `2e7fcac`, each with a test that was red first:
+    - The incident page now picks the newest investigation (Pg lists oldest first).
+    - A passed report with zero hypotheses shows "No hypothesis".
+    - Off the list page, the sidebar retries while it has no data.
+- **Integration `2e0231f`:**
+  - web uses H's `ReportAttempt` and the contract's `ValidationResult` violation type; the local types are gone.
+  - `ReportRow.attempts` is required.
+  - `repair.test.tsx` now covers the seeded 2-attempt run.
+- **Real-stack smoke** (no LLM, no scenario run): an API-only launcher (Pg store + `startApi`, no detector or worker) on :4000 over compose Postgres, and Vite on :5173.
+  - `GET /api/incidents/summary`: one request, 200, 17 rows.
+  - Why 17: there are 19 scenario runs in `docs/runs/`, and the 2 invalid S2 attempts (`s2-20261119T132445Z`, `s2-20261119T134241Z`, CPU_ITER 300000) opened no incident. The 17 incident IDs in the run records equal the DB set exactly, with one investigation each.
+  - Screenshots: `~/TraceOps-video/screens/phase1-01-incident-list.png` and `phase1-02-investigation.png` (a validated run, 33.5 s detection → report).
 
 ## Done, not verified
-- The runner's live path (G) and the ~450-char summary target (H) have had no live scenario or LLM run, which was out of scope. Both are listed in `docs/known-gaps.md`.
+- "repair fixed" on real data. Every stored report predates v1.7, so `attempts = []`. No run has 2 attempts, and no screenshot of it exists. It is covered by jsdom tests only.
+- The runner's live path (G) and the ~450-char summary target (H): no live run yet (see `docs/known-gaps.md`).
 
 ## Not done
-- Session I (`session/I-ui-api`) is still building and is not merged.
-- README.md and `.github/` CI come after I merges (main-owned).
+- README.md and `.github/` CI (main-owned, next).
 
 ## Deviations and proposals
-- `docs/proposals/tools-log-volume-boundary.md` (PROPOSED, not applied): the v1.7 `tools.md` §6 wording overstates `log_volume`'s `sum`.
-- Contracts item 9 (V3 timeline placeholders) was enforced in the v1.7 commit itself, not by H.
+- `docs/proposals/summary-report-parsed-flag.md` (v1.8, PROPOSED, not applied):
+  - adds `report_parsed` to `IncidentSummary.latest_report`
+  - fixes the newest-first order of `listInvestigations` in the seam
+- `docs/proposals/tools-log-volume-boundary.md` (PROPOSED, not applied).
+
+## Compose DB: migrated to 002 by the smoke
+`migrate()` applied `002_v1_7.sql` to the stored-runs DB. It adds `incidents.first_started_at` (backfilled from `started_at`, 0 nulls) and `reports.attempts` (default `[]`). Row counts were unchanged: 17 incidents, 17 investigations, 17 reports.
+
+The backup taken before 002 is `~/TraceOps-video/db-before-002.dump`:
+- pg_dump custom format, made with the container's own pg_dump 18. The host pg_dump is 14 and refuses a v18 server.
+- Checked with `pg_restore --list`: 53 entries, TABLE DATA for all 8 tables.
+
+To restore it:
+```bash
+docker exec -i traceops-postgres-1 pg_restore -U traceops -d traceops --clean --if-exists < ~/TraceOps-video/db-before-002.dump
+```
 
 ## How to run it
 ```bash
@@ -30,11 +49,9 @@ docker compose -f infra/compose.yml up -d postgres
 TRACEOPS_DATABASE_URL=postgres://traceops:traceops@localhost:5432/traceops npm test
 npm run typecheck
 ```
+The full app (`npm run start:env -w @traceops/app`) also starts the detector and worker. For a read-only UI over stored runs, start only the Pg store and `startApi` with no worker, so no job can spend tokens. Then run `npm run dev -w @traceops/web` and open `http://localhost:5173`. Vite binds IPv6 `localhost` only, so use `localhost`, not `127.0.0.1`.
 
-## For the integrator (I merge)
-- Run contract-guardian and /code-review on `session/I-ui-api`, fix blockers on `fix/I-ui-api`, merge `--no-ff`, then `/verify` with 0 skipped.
-- At the I merge, make `ReportRow.attempts` required (`src/report/generate.ts`). Today it is optional only so other branches' literals compile.
-- `MemoryStore.listIncidentSummaries` is a v1.7 stub that throws until I lands. The Postgres version (G) is done and is a single query.
-- No dependency changed in G or H, so the lockfile is untouched. Regenerate it only if I adds dependencies.
-- Branches `fix/G-core`, `fix/H-tools-report` and `contracts/v1.7-closeout` are merged and can be deleted. Nothing is pushed.
-- The compose Postgres container (`traceops-postgres-1`) was left running.
+## Branches
+- These are merged and can be deleted: `session/G-core`, `session/H-tools-report`, `session/I-ui-api`, `fix/G-core`, `fix/H-tools-report`, `fix/I-ui-api`, `contracts/v1.7-closeout`.
+- Worktrees `TraceOps-G`, `TraceOps-H` and `TraceOps-I` still exist.
+- Nothing is pushed. No dependency changed in I, so the lockfile is untouched. The compose Postgres container is left running.
