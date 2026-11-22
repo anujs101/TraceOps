@@ -42,8 +42,8 @@ export async function seedIncident(pool: pg.Pool, o: SeedIncident = {}): Promise
   const group = o.group ?? `g-${id.slice(0, 8)}`;
   const status = o.status ?? 'open';
   await pool.query(
-    `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, started_at, detected_at, resolved_at, reopen_count, "trigger")
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,0,$9::jsonb)`,
+    `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, first_started_at, started_at, detected_at, resolved_at, reopen_count, "trigger")
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$7,$8,0,$9::jsonb)`,
     [id, fingerprint(service, group), service, group, status, o.severity ?? 'warning', o.startedAt ?? '2026-11-16T18:25:00.000Z',
       status === 'resolved' ? (o.resolvedAt ?? '2026-11-16T18:35:00.000Z') : null,
       JSON.stringify([{ rule_id: 'http-latency-p95', query: 'latency_p95', threshold: 1, observed: 2.425, at: '2026-11-16T18:25:30.000Z' }])]);

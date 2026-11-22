@@ -3,7 +3,7 @@ import {
   Report, ReportApi, Incident, RuleConfig, Evidence, deriveWindows,
   METRIC_NAMES, METRIC_TEMPLATES, renderPromql, LOG_ALLOWED_FIELDS, LOG_LINE_KEYS,
   STATS_KEY_GRAMMAR, deriveStats, resolveField, TOOL_NAMES, TOOL_INPUTS, SearchLogsChecked,
-  QueryMetricChecked, IsoUtcMs, toIsoUtcMs, PORTS, LIMITS,
+  QueryMetricChecked, IsoUtcMs, toIsoUtcMs, PORTS, LIMITS, toApiJsonSchema, structuredOutputProblems,
 } from '../src/index.ts';
 import { validReport, queryMetricOut, logVolumeOut, logPatternsOut, searchLogsOut } from './examples.ts';
 
@@ -119,11 +119,32 @@ describe('report', () => {
 describe('incident', () => {
   it('parses and derives windows', () => {
     const inc = { id: '7a1f2c1e-5b0e-4b7a-9d55-0f8b6f6b2b11', fingerprint: 'a'.repeat(64), service: 'demo-service', group: 'http-slo',
-      status: 'open', severity: 'critical', started_at: '2026-11-16T18:04:00.000Z', detected_at: '2026-11-16T18:04:30.000Z',
+      status: 'open', severity: 'critical', first_started_at: '2026-11-16T18:04:00.000Z', started_at: '2026-11-16T18:04:00.000Z', detected_at: '2026-11-16T18:04:30.000Z',
       resolved_at: null, reopen_count: 0, trigger: [{ rule_id: 'http-latency-p95', query: 'latency_p95', threshold: 1, observed: 2.1, at: '2026-11-16T18:04:30.000Z' }] };
     expect(Incident.safeParse(inc).success).toBe(true);
     const w = deriveWindows(inc.started_at, '2026-11-16T18:05:00.000Z');
     expect(w.incident).toEqual({ start: '2026-11-16T18:02:00.000Z', end: '2026-11-16T18:05:00.000Z' });
     expect(w.baseline).toEqual({ start: '2026-11-16T17:59:00.000Z', end: '2026-11-16T18:02:00.000Z' });
+  });
+  it('v1.7: first_started_at is required', () => {
+    const inc = { id: '7a1f2c1e-5b0e-4b7a-9d55-0f8b6f6b2b11', fingerprint: 'a'.repeat(64), service: 'demo-service', group: 'http-slo',
+      status: 'open', severity: 'warning', started_at: '2026-11-16T18:04:00.000Z', detected_at: '2026-11-16T18:04:30.000Z',
+      resolved_at: null, reopen_count: 0, trigger: [{ rule_id: 'http-latency-p95', query: 'latency_p95', threshold: 1, observed: 2.1, at: '2026-11-16T18:04:30.000Z' }] };
+    expect(Incident.safeParse(inc).success).toBe(false);
+    expect(Incident.safeParse({ ...inc, first_started_at: '2026-11-16T17:40:00.000Z' }).success).toBe(true);
+  });
+});
+
+describe('v1.7: summary length (docs/proposals/report-summary-length.md)', () => {
+  it('V0 message states the measured length and how much to cut', () => {
+    const r = Report.safeParse({ ...validReport, summary: 'x'.repeat(605) });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues.map((i) => i.message)).toContain('summary is 605 chars; must be <= 600 (cut at least 5)');
+  });
+  it('600 chars is still accepted', () => expect(Report.safeParse({ ...validReport, summary: 'x'.repeat(600) }).success).toBe(true));
+  it('ReportApi.summary carries the limit as its JSON-schema description, and stays strict-compatible', () => {
+    const json = toApiJsonSchema(ReportApi) as { properties: { summary: { description?: string } } };
+    expect(json.properties.summary.description).toMatch(/at most 600 characters/);
+    expect(structuredOutputProblems(json)).toEqual([]);
   });
 });

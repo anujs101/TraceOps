@@ -4,7 +4,7 @@ import {
 } from '@traceops/contracts';
 
 /**
- * Deterministic report validator: rules V0–V8 of Contracts v1
+ * Deterministic report validator: rules V0–V8 of Contracts v1 (as amended through v1.7)
  * (docs/contracts/evidence-and-report.md §4). No LLM involved.
  */
 type Issue = ValidationResult['violations'][number];
@@ -69,6 +69,8 @@ export function validateReport(candidate: unknown, evidence: Evidence[]): Valida
   // V6
   r.timeline.forEach((t, i) => {
     const p = `timeline.${i}`;
+    // v1.7 (V3): a timeline {key} must be bound by some observation's values (keys are report-wide unique)
+    for (const k of placeholders(t.event)) if (!valueKeys.has(k)) v('V3', `${p}.event`, `placeholder {${k}} has no value`);
     quantities(t.event, `${p}.event`);
     if (t.evidence_ids.length === 0) v('V6', p, 'timeline event cites no evidence');
     for (const id of t.evidence_ids) if (!okEvidence(id)) v('V1', `${p}.evidence_ids`, `${id} is unknown or not status ok`);

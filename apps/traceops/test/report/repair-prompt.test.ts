@@ -60,10 +60,13 @@ describe('repair prompt: actionable V1/V3 (live S2 run 1, 2026-11-19)', () => {
   const v = validateReport(s2Report, s2Evidence);
   const text = repairPrompt(v, s2Report, s2Evidence);
 
-  it('the fixture reproduces the live failure: 7×V1 + 6×V3', () => {
+  it('the fixture reproduces the live failure: 7×V1 + 6×V3, plus 17 timeline V3 under v1.7', () => {
     expect(v.violations.filter((x) => x.rule === 'V1')).toHaveLength(7);
-    expect(v.violations.filter((x) => x.rule === 'V3')).toHaveLength(6);
-    expect(v.violations).toHaveLength(13);
+    // v1.6 found 6 V3 (hypothesis placeholders). v1.7 also checks timeline placeholders, and this
+    // report's timeline uses 17 keys (tl_*) that no observation binds (docs/proposals/validator-timeline-placeholders.md).
+    expect(v.violations.filter((x) => x.rule === 'V3' && !x.path.startsWith('timeline.'))).toHaveLength(6);
+    expect(v.violations.filter((x) => x.rule === 'V3' && x.path.startsWith('timeline.'))).toHaveLength(17);
+    expect(v.violations).toHaveLength(30);
   });
 
   it('V1 names the real status of each cited row and says to move it to gaps', () => {

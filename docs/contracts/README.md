@@ -1,4 +1,4 @@
-# TraceOps MVP contracts — v1.6 (2026-11-20; v1.5 2026-11-19; v1.4 2026-11-19; v1.3 2026-11-19; v1.2 2026-11-19; v1.1 2026-11-18; v1 frozen 2026-11-17)
+# TraceOps MVP contracts — v1.7 (2026-11-22; v1.6 2026-11-20; v1.5 2026-11-19; v1.4 2026-11-19; v1.3 2026-11-19; v1.2 2026-11-19; v1.1 2026-11-18; v1 frozen 2026-11-17)
 
 These are the boundaries that let the demo-service and TraceOps be built **in parallel**. A build session may depend only on these files and on `@traceops/contracts`, never on another session's implementation.
 
@@ -20,6 +20,32 @@ Only these changed relative to frozen v1 (`05cad4a`). Everything else is identic
 - `environment.md` §4 and new §6: `LLM_PROVIDER`, `GROQ_*` variables, the provider interface, adapter requirements and error handling. `ANTHROPIC_API_KEY` is removed.
 - `tools.md` §1 and `evidence-and-report.md` §2: provider-neutral wording (Groq replaces the Claude `output_config` references).
 - `packages/contracts/src/llm.ts`: `LlmCall`, `LLM_ERROR_KINDS`, `LLM_DEFAULTS` (+ tests).
+
+## v1.7 amendments (2026-11-22): post-submission close-out bundle
+**Reason:** every open gap that needed a frozen file, applied as one bundle so the close-out sessions G, H and I branch from one version. Index and evidence: `docs/proposals/contracts-v1.7.md`. Only these changed relative to v1.6:
+1. **Reopen = new episode** (`detection.md` §4–§6, `persistence.md` §1/§2, `Incident`). Under v1.6 a reopen reused `incident:<id>:auto`, so it was never investigated. Now:
+   - a reopen enqueues `incident:<id>:reopen:<reopen_count>`
+   - `started_at`/`detected_at` move to the new episode
+   - new `incidents.first_started_at` (`Incident.first_started_at`) is set on first open and never changes
+   - migration `002_v1_7.sql` backfills it from `started_at`
+
+   The detector's reopen behaviour is implemented by session G. Until then a reopen still enqueues nothing new.
+2. **`log_volume` range = step** (`tools.md` §6): `[${step_s}s]` instead of `[1m]`, so a 120 s step no longer counts half the lines. Implemented by session H. The S1/S2 fixtures are unchanged (step 60 s).
+3. **`reports.attempts`** (`persistence.md` §1, `evidence-and-report.md` §4): the validator result of every report round. The column and its default are added by migration 002. Writing and reading it is done by G (store) and H (`generateValidatedReport`).
+4. **Trailing punctuation** (`quantities.ts`, `evidence-and-report.md` §3): `(version 1.0.1).` used to leave the token `1.0.1)`, which was flagged as a bare number. This affected 2 stored runs; real bare numbers like `threshold 1).` are still flagged (`docs/proposals/quantities-trailing-punctuation.md`).
+5. **Summary length** (`report.ts`, `evidence-and-report.md` §2): the 600-char limit is unchanged.
+   - The V0 message now states the measured length and how much to cut.
+   - `ReportApi.summary` carries the limit as its JSON-schema `description`. It still passes `structuredOutputProblems`.
+   - Evidence: S2 round-3 run 1 failed only on 605 chars, and no prompt or schema had told the model the limit (`docs/proposals/report-summary-length.md`).
+6. **`<tool_data>` wording** (`tools.md` §1): the evidence id is carried in the output body's required `evidence_id`. This is a docs-only change that matches the code.
+7. **DeepSeek specifics** (`environment.md` §4, §6): the open points are replaced by verified facts:
+   - `/beta` path
+   - forced strict `submit_report` tool for structured output
+   - wire-schema stripping
+   - error mapping
+   - model id `deepseek-flash` confirmed
+8. **Incident summary seam** (`seams.ts`): `IncidentSummary` and `InvestigationStore.listIncidentSummaries()`, which back `GET /api/incidents/summary` and fix the UI's N+1. Both stores throw `not implemented` until G (Postgres) and I (memory store + route) land.
+9. **V3 checks timeline placeholders** (`evidence-and-report.md` §4): a timeline `{key}` must be bound by some observation's values. This is enforced in `apps/traceops/src/report/validator.ts` in the same commit. It changes the verdict of stored runs; see `docs/runs/EVAL.md`, "Re-validated under v1.7".
 
 ## v1.6 amendments (2026-11-20): refused metric calls do not count toward the 12
 **Reason:** under v1.5 a `query_metric` call refused by the metric share still counted toward the 12, so the log reserve shrank by one for every refused call. In round-2 eval every run had at least one log call refused by the global budget, and in `docs/runs/s2-20261119T191005Z` 8 ok + 3 refused metric calls + 1 `log_volume` used all 12, so all three log calls were refused (`docs/runs/EVAL.md`). Proposal: `docs/proposals/tools-budget-refusals.md`. Only this changed relative to v1.5:

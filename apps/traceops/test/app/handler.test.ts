@@ -67,9 +67,9 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
     const id = randomUUID();
     const inc: Incident = { ...S1_INCIDENT, id, fingerprint: createHash('sha256').update(id).digest('hex') };
     await db.pool.query(
-      `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, started_at, detected_at, resolved_at, reopen_count, "trigger")
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)`,
-      [inc.id, inc.fingerprint, inc.service, inc.group, inc.status, inc.severity, inc.started_at, inc.detected_at, inc.resolved_at, inc.reopen_count, JSON.stringify(inc.trigger)]);
+      `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, first_started_at, started_at, detected_at, resolved_at, reopen_count, "trigger")
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)`,
+      [inc.id, inc.fingerprint, inc.service, inc.group, inc.status, inc.severity, inc.first_started_at, inc.started_at, inc.detected_at, inc.resolved_at, inc.reopen_count, JSON.stringify(inc.trigger)]);
     return inc;
   }
 

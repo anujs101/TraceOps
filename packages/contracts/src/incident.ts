@@ -27,7 +27,8 @@ export const Incident = z.object({
   group: z.string(),
   status: z.enum(['open', 'resolved']),
   severity: z.enum(['critical', 'warning']),
-  started_at: IsoUtcMs,
+  first_started_at: IsoUtcMs, // v1.7: first episode's start; never changes
+  started_at: IsoUtcMs, // current episode's start (a reopen moves it, detection.md §4)
   detected_at: IsoUtcMs,
   resolved_at: IsoUtcMs.nullable(),
   reopen_count: z.number().int().nonnegative(),

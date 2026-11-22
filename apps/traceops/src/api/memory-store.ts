@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Evidence, Incident, LlmCall } from '@traceops/contracts';
 import type { ReportRow } from '../report/generate.ts';
-import type { EvidenceSink, InvestigationRow, InvestigationStore } from '../seams.ts';
+import type { EvidenceSink, IncidentSummary, InvestigationRow, InvestigationStore } from '../seams.ts';
 
 export type EnqueuedJob = { id: string; incident_id: string; idempotency_key: string };
 
@@ -25,6 +25,10 @@ export class MemoryStore implements InvestigationStore {
 
   // ── InvestigationStore ──
   async listIncidents() { return [...this.incidents.values()].sort((a, b) => b.detected_at.localeCompare(a.detected_at)); }
+  /** v1.7 seam. Stub until session I (docs/specs/I-ui-api.md §5.1) implements it. */
+  async listIncidentSummaries(): Promise<IncidentSummary[]> {
+    throw new Error('listIncidentSummaries: not implemented yet (session I, contracts v1.7)');
+  }
   async getIncident(id: string) { return this.incidents.get(id) ?? null; }
   async listInvestigations(incidentId: string) {
     return [...this.investigations.values()].filter((r) => r.incident_id === incidentId).sort((a, b) => b.started_at.localeCompare(a.started_at));

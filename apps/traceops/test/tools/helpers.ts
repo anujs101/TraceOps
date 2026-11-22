@@ -43,7 +43,7 @@ export function scenarioIncident(sc: Scenario) {
   const m = loadManifest(sc);
   const incident = Incident.parse({
     id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', fingerprint: 'a'.repeat(64), service: m.service, group: 'latency',
-    status: 'open', severity: 'critical', started_at: m.deploy_at, detected_at: m.deploy_at, resolved_at: null, reopen_count: 0,
+    status: 'open', severity: 'critical', first_started_at: m.deploy_at, started_at: m.deploy_at, detected_at: m.deploy_at, resolved_at: null, reopen_count: 0,
     trigger: [{ rule_id: 'latency-p95', query: 'latency_p95', threshold: 1, observed: 2, at: m.deploy_at }],
   });
   const investigationStart = m.end;

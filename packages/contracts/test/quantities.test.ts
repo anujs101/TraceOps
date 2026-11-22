@@ -50,6 +50,34 @@ describe('token classes', () => {
   ])('%s → %s', (t, cls) => expect(classifyToken(t).cls).toBe(cls));
 });
 
+// v1.7: real report text from docs/runs/ (docs/proposals/quantities-trailing-punctuation.md)
+describe('v1.7: closing punctuation after a version string, from real runs', () => {
+  const unbound = (s: string, ctx = CONTEXT) => findUnboundQuantities(s, ctx).filter((f) => f.kind === 'unbound_quantity').map((f) => f.token);
+  it.each([
+    // s1-20261119T181515Z observations.6; s2-20261119T183517Z timeline.2: both used to fail V3 on "1.0.1)"
+    "'timeout exceeded when trying to connect' error log on /products (version 1.0.1).",
+    // s1-20261119T104115Z recommendation (already passed; must keep passing)
+    'Restart demo-service (version 1.0.1) to drain the pool',
+    // s2-20261119T185248Z observation
+    '({warn_count} occurrences across versions 1.0.0 and 1.0.1) accompanied the rise',
+    // s2-20261119T205146Z summary
+    'incident warns include a service version absent from baseline, hinting a v1.0.1 rollout.',
+  ])('not flagged: %s', (s) => expect(unbound(s, [...CONTEXT, '1.0.0'])).toEqual([]));
+
+  it('a real bare number before ")." is still flagged, without the bracket (s2-20261119T185248Z timeline.5)', () => {
+    expect(unbound('alert rule http-latency-p95 fired (observed {p95_obs} vs threshold 1).')).toEqual(['1']);
+  });
+  it('a status code before ")." now reaches the evidence allowlist', () => {
+    expect(unbound('the pool rejected requests (HTTP 500).')).toEqual([]);
+    expect(unbound('the pool rejected requests (HTTP 503).')).toEqual(['503']);
+  });
+  it('a two-part number is not a version (s2-20261119T191005Z "1.0")', () => {
+    expect(unbound('event-loop utilisation reached 1.0 during the incident')).toEqual(['1.0']);
+  });
+  it.each([['1.0.1).', 'identifier'], ['1.0.1)', 'identifier'], ['500).', 'quantity'], ['{k}).', 'placeholder'], ['18:03).', 'time']])(
+    'token %s → %s', (t, cls) => expect(classifyToken(t).cls).toBe(cls));
+});
+
 describe('placeholders', () => {
   it('extracts keys', () => expect(placeholders('{a} of {b_max}')).toEqual(['a', 'b_max']));
 });

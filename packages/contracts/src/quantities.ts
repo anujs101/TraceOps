@@ -26,7 +26,8 @@ const PLACEHOLDER = /^\{[a-z][a-z0-9_]*\}$/;
 
 export function classifyToken(raw: string): { token: string; cls: TokenClass } {
   // strip wrapping punctuation but keep internal . / _ : -
-  const token = raw.replace(/^[("'`[]+/, '').replace(/[)"'`\],;!?]+$/, '').replace(/[.:]+$/, '');
+  // v1.7: one trailing class, so "1.0.1)." loses both "." and ")" (it used to leave "1.0.1)")
+  const token = raw.replace(/^[("'`[]+/, '').replace(/[)"'`\],;!?.:]+$/, '');
   if (token === '') return { token, cls: 'word' };
   if (PLACEHOLDER.test(token)) return { token, cls: 'placeholder' };
   if (CLOCK.test(token) || ISO.test(token)) return { token, cls: 'time' };

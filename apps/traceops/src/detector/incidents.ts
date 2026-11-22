@@ -77,8 +77,8 @@ export class IncidentManager {
 
       const id = randomUUID();
       const ins = await c.query(
-        `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, started_at, detected_at, resolved_at, reopen_count, "trigger")
-         VALUES ($1,$2,$3,$4,'open',$5,$6,$7,NULL,0,$8::jsonb)
+        `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, first_started_at, started_at, detected_at, resolved_at, reopen_count, "trigger")
+         VALUES ($1,$2,$3,$4,'open',$5,$6,$6,$7,NULL,0,$8::jsonb)
          ON CONFLICT (fingerprint) WHERE status = 'open' DO NOTHING RETURNING id`,
         [id, fp, req.service, req.group, req.severity, req.startedAt, req.detectedAt, trigger]);
       if (!ins.rows[0]) { // lost a race with another detector
