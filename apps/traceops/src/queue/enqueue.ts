@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Queryable } from '../db/pool.ts';
 
 export const autoJobKey = (incidentId: string): string => `incident:${incidentId}:auto`;
+/** detection.md §4 (v1.7): each reopen is a new episode with its own job. */
+export const reopenJobKey = (incidentId: string, reopenCount: number): string => `incident:${incidentId}:reopen:${reopenCount}`;
 
 /**
  * persistence.md §2: `ON CONFLICT DO NOTHING` on the idempotency key.

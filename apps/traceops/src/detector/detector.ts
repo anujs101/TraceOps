@@ -153,7 +153,7 @@ export class Detector {
   private openRequest(rules: Rule[], ep: Episode): OpenRequest {
     return {
       service: rules[0]!.service, group: rules[0]!.group,
-      severity: ep.fired.size === rules.length ? 'critical' : 'warning', // critical if every rule in the group fired
+      ruleIds: rules.map((r) => r.id), // severity is derived from the stored (merged) trigger, see IncidentManager
       startedAt: ep.startedAt, detectedAt: ep.detectedAt, trigger: [...ep.fired.values()],
       reopenWindowS: this.cfg.evaluation.reopen_window_s,
     };

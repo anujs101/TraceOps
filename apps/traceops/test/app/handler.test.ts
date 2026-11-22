@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Evidence, Incident, LlmCall } from '@traceops/contracts';
 import { PgInvestigationStore } from '../../src/db/store.ts';
 import { Worker } from '../../src/queue/worker.ts';
+import { claimJob } from '../../src/queue/queue.ts';
 import { LlmError, RecordingProvider } from '../../src/llm/index.ts';
 import { makeInvestigate } from '../../src/investigator/investigate.ts';
 import { jobTrigger, makeJobHandler, shouldRetry } from '../../src/app/handler.ts';
@@ -42,6 +43,8 @@ describe('handler: pure rules', () => {
   it('trigger comes from the idempotency key', () => {
     expect(jobTrigger('incident:x:auto')).toBe('auto');
     expect(jobTrigger('incident:x:manual:5f0c')).toBe('manual');
+    expect(jobTrigger('incident:x:reopen:1')).toBe('auto'); // a reopen is detector-driven (v1.7)
+    expect(jobTrigger('incident:x:reopen:12')).toBe('auto');
   });
   it('retry only infrastructure failures (persistence.md §2)', () => {
     const o = (status: 'completed' | 'failed' | 'cancelled', error: string | null) => ({ status, error, toolCalls: 0, report: null });
@@ -147,6 +150,92 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
     const invs = await store.listInvestigations(inc.id);
     expect(invs.map((i) => i.status).sort()).toEqual(['completed', 'failed']);
     expect(await jobRow(jobId)).toMatchObject({ status: 'done', attempts: 2 });
+  });
+
+  it('a lease lost mid-handler: the stale run stops at the next cancel check and the reclaimed run is the only writer', async () => {
+    const inc = await seedS1Incident();
+    const jobId = await seedJob(db.pool, inc.id);
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let reclaimed: Awaited<ReturnType<typeof claimJob>> = null;
+    let staleSignal: AbortSignal | null = null;
+    const staleLog: string[] = [];
+    const staleHandler = makeJobHandler({
+      store, investigate: makeInvestigate({ pacing: null, sleep: async () => {} }),
+      // first tool call: the lease runs out and another worker reclaims the job (attempts 2) before the call returns
+      createTools: (ctx) => fixtureCreateTools().create(ctx).map((t) => ({ ...t, run: async (a: unknown, c: any) => {
+        if (!reclaimed) {
+          await db.pool.query(`UPDATE investigation_jobs SET lease_until = now() - interval '1 second' WHERE id = $1`, [jobId]);
+          reclaimed = await claimJob(db.pool);
+          const t0 = Date.now();
+          while (!staleSignal?.aborted && Date.now() - t0 < 3000) await sleep(10); // the next heartbeat fails → abort
+        }
+        return t.run(a, c);
+      } })),
+      makeProvider: (recorder) => new RecordingProvider(new ScriptedProvider([...TOOL_TURNS, { kind: 'structured', value: VALID_REPORT }]), recorder),
+      prometheusUrl: 'http://p.invalid', lokiUrl: 'http://l.invalid', now: () => new Date(INVESTIGATION_START), log: (_l, m) => staleLog.push(m),
+    });
+    const stale = new Worker({ pool: db.pool, handler: (job, signal) => { staleSignal = signal; return staleHandler(job, signal); }, heartbeatMs: 20, pollMs: 20, retryBaseMs: 1, log: quiet });
+    expect(await stale.runOnce()).toBe('done'); // resolves; its completeJob no-ops
+    expect(staleSignal!.aborted).toBe(true);
+    expect(reclaimed).toMatchObject({ id: jobId, attempts: 2 });
+
+    const [staleInv] = await store.listInvestigations(inc.id);
+    // the stale run closes its own row (it cannot count on a reclaimer running a handler)
+    expect(staleInv).toMatchObject({ status: 'failed', error: 'worker_lost' });
+    expect(staleInv!.finished_at).not.toBeNull();
+    expect(await store.listEvidence(staleInv!.id)).toEqual([]); // the tool result came back after the abort: not written
+    expect(await store.getReport(staleInv!.id)).toBeNull();
+    const staleCalls = (await store.listLlmCalls(staleInv!.id)).length; // the provider attempts that happened are all recorded
+    expect(staleCalls).toBe(1);
+
+    // the reclaimed attempt runs to completion; it closes the stale row first
+    const fresh = makeJobHandler({
+      store, investigate: makeInvestigate({ pacing: null, sleep: async () => {} }), createTools: fixtureCreateTools().create,
+      makeProvider: (recorder) => new RecordingProvider(new ScriptedProvider([...TOOL_TURNS, { kind: 'structured', value: VALID_REPORT }]), recorder),
+      prometheusUrl: 'http://p.invalid', lokiUrl: 'http://l.invalid', now: () => new Date(INVESTIGATION_START), log: quiet,
+    });
+    await fresh(reclaimed!, new AbortController().signal);
+    const invs = await store.listInvestigations(inc.id);
+    expect(invs).toHaveLength(2);
+    const freshInv = invs.find((i) => i.id !== staleInv!.id)!;
+    expect(await store.getInvestigation(staleInv!.id)).toMatchObject({ status: 'failed', error: 'worker_lost' });
+    expect(freshInv).toMatchObject({ status: 'completed', tool_calls: 3 });
+    expect((await store.listEvidence(freshInv.id)).map((e) => e.id)).toEqual(['ev_1', 'ev_2', 'ev_3']);
+    expect(await store.listEvidence(staleInv!.id)).toEqual([]);
+    expect((await store.listLlmCalls(staleInv!.id)).length).toBe(staleCalls);
+  });
+
+  it('a lease lost on the LAST attempt: the reclaimer marks the job dead without a handler, and the stale run still closes its own row', async () => {
+    const inc = await seedS1Incident();
+    const jobId = await seedJob(db.pool, inc.id);
+    await db.pool.query(`UPDATE investigation_jobs SET attempts = 1 WHERE id = $1`, [jobId]); // this claim is attempt 2 = max_attempts
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let reclaimResult: string | null = null;
+    let staleSignal: AbortSignal | null = null;
+    const reclaimer = new Worker({ pool: db.pool, handler: async () => { throw new Error('must not run'); }, heartbeatMs: 1000, pollMs: 20, retryBaseMs: 1, log: quiet });
+    const staleHandler = makeJobHandler({
+      store, investigate: makeInvestigate({ pacing: null, sleep: async () => {} }),
+      createTools: (ctx) => fixtureCreateTools().create(ctx).map((t) => ({ ...t, run: async (a: unknown, c: any) => {
+        if (!reclaimResult) {
+          await db.pool.query(`UPDATE investigation_jobs SET lease_until = now() - interval '1 second' WHERE id = $1`, [jobId]);
+          reclaimResult = await reclaimer.runOnce(); // attempts 3 > max 2 → dead, no handler
+          const t0 = Date.now();
+          while (!staleSignal?.aborted && Date.now() - t0 < 3000) await sleep(10);
+        }
+        return t.run(a, c);
+      } })),
+      makeProvider: (recorder) => new RecordingProvider(new ScriptedProvider([...TOOL_TURNS, { kind: 'structured', value: VALID_REPORT }]), recorder),
+      prometheusUrl: 'http://p.invalid', lokiUrl: 'http://l.invalid', now: () => new Date(INVESTIGATION_START), log: quiet,
+    });
+    const stale = new Worker({ pool: db.pool, handler: (job, signal) => { staleSignal = signal; return staleHandler(job, signal); }, heartbeatMs: 20, pollMs: 20, retryBaseMs: 1, log: quiet });
+    await stale.runOnce();
+    expect(reclaimResult).toBe('lease_exhausted');
+    expect(staleSignal!.aborted).toBe(true);
+    const invs = await store.listInvestigations(inc.id);
+    expect(invs).toHaveLength(1);
+    expect(invs[0]).toMatchObject({ status: 'failed', error: 'worker_lost' }); // never left running
+    const job = (await db.pool.query(`SELECT status FROM investigation_jobs WHERE id = $1`, [jobId])).rows[0];
+    expect(job.status).toBe('dead');
   });
 
   it('a cancel requested mid-run ends the investigation cancelled and the job done', async () => {

@@ -1,7 +1,11 @@
 import type pg from 'pg';
 import { claimJob, completeJob, failJob, heartbeat, markDead, type Job } from './queue.ts';
 
-export type JobHandler = (job: Job) => Promise<void>;
+/**
+ * `signal` is aborted when a heartbeat finds the claim gone (lease expired and reclaimed, or the
+ * job no longer running): the handler must stop at its next cancel check and write nothing more.
+ */
+export type JobHandler = (job: Job, signal: AbortSignal) => Promise<void>;
 export type WorkerLog = (level: 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void;
 
 export type WorkerOptions = {
@@ -49,13 +53,18 @@ export class Worker {
       return 'lease_exhausted';
     }
 
+    const lease = new AbortController();
     const beat = setInterval(() => {
       heartbeat(this.o.pool, job.id, job.attempts)
-        .then((ok) => { if (!ok) this.log('warn', 'heartbeat: lease lost', { job: job.id }); })
+        .then((ok) => {
+          if (ok || lease.signal.aborted) return;
+          this.log('warn', 'heartbeat: lease lost; aborting the handler', { job: job.id });
+          lease.abort(new Error(`lease lost for job ${job.id} (attempt ${job.attempts})`));
+        })
         .catch((e) => this.log('error', 'heartbeat failed', { job: job.id, error: msg(e) }));
     }, this.heartbeatMs);
     try {
-      await this.o.handler(job);
+      await this.o.handler(job, lease.signal);
     } catch (e) {
       clearInterval(beat);
       // a throw here must not escape: the job would sit `running` until its lease expires
