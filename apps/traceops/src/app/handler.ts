@@ -8,6 +8,9 @@
  *  - failed with a non-retryable LLM error (auth, bad_request, …) → resolve: retrying cannot help
  *  - failed otherwise (retryable LLM kinds after the investigator's own retries, DB/tool-layer
  *    errors) → throw: the worker requeues until max_attempts, then dead
+ *  - lease lost (the worker aborted `signal`) → resolve and write NOTHING more: no evidence, report,
+ *    llm_calls or finishInvestigation. The reclaimed attempt is the only writer; its
+ *    failRunningForJob closes this run's row as failed('worker_lost').
  * The LLM error kind is read with the investigator's parseOutcomeError (the inverse of the
  * describeError that wrote it), never by parsing the string here.
  */
@@ -66,7 +69,14 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
   const now = d.now ?? (() => new Date());
   const log = d.log ?? ((level, msg, f) => console[level === 'info' ? 'log' : level](`[handler] ${msg}`, f ?? ''));
 
-  return async (job: Job) => {
+  return async (job: Job, signal: AbortSignal) => {
+    const lost = () => signal.aborted;
+    /** Every write of this run goes through here: once the lease is lost it is dropped, not sent. */
+    const guarded = <A extends unknown[], R>(what: string, fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R | undefined> => {
+      if (lost()) { log('warn', `lease lost: ${what} not written`, { job: job.id }); return undefined; }
+      return fn(...a);
+    };
+
     // A reclaimed job's previous attempt may still look `running`: its worker is gone.
     const closed = await d.store.failRunningForJob(job.id);
     if (closed > 0) log('warn', 'closed investigations of a lost worker', { job: job.id, closed });
@@ -74,11 +84,14 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
     const incident = await d.store.getIncident(job.incident_id);
     if (!incident) throw new Error(`job ${job.id}: incident ${job.incident_id} not found`);
 
-    const recorder = new PgCallRecorder(d.store, (m, f) => log('warn', `llm_calls ${m}`, f));
+    if (lost()) { log('warn', 'lease lost before the investigation started', { job: job.id }); return; }
+    const recorder = new PgCallRecorder({ insertLlmCall: guarded('llm_calls row', (r) => d.store.insertLlmCall(r)) }, (m, f) => log('warn', `llm_calls ${m}`, f));
     const provider = d.makeProvider(recorder);
     const inv = await d.store.createInvestigation({ incidentId: incident.id, jobId: job.id, trigger: jobTrigger(job.idempotency_key), model: provider.model });
     log('info', 'investigation started', { job: job.id, attempt: job.attempts, investigation: inv.id, incident: incident.id, provider: provider.name, model: provider.model });
 
+    const evidence = d.store.evidenceSink(inv.id);
+    const reports = d.store.reportSink(inv.id);
     let outcome: InvestigationOutcome;
     try {
       outcome = await d.investigate({
@@ -87,20 +100,26 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
         investigationStart: now().toISOString(),
         provider,
         createTools: d.createTools,
-        evidence: d.store.evidenceSink(inv.id),
-        reports: d.store.reportSink(inv.id),
-        isCancelled: async () => (await d.store.getInvestigation(inv.id))?.cancel_requested ?? false,
+        evidence: { append: async (row) => { await guarded('evidence row', (r: typeof row) => evidence.append(r))(row); } },
+        reports: { save: async (row) => { await guarded('report', (r: typeof row) => reports.save(r))(row); } },
+        // a lost lease is a cancel: checked before each model turn and tool call (persistence.md §3)
+        isCancelled: async () => lost() || ((await d.store.getInvestigation(inv.id))?.cancel_requested ?? false),
         prometheusUrl: d.prometheusUrl,
         lokiUrl: d.lokiUrl,
       });
     } catch (e) {
       // investigate() is not expected to throw; if it does, close the row and let the worker retry.
       await recorder.flush();
+      if (lost()) { log('warn', 'lease lost; investigate threw, nothing written', { job: job.id, investigation: inv.id }); return; }
       await d.store.finishInvestigation(inv.id, { status: 'failed', toolCalls: 0, error: 'handler_error' }).catch(() => undefined);
       throw e;
     }
 
     const { failures } = await recorder.flush();
+    if (lost()) {
+      log('warn', 'lease lost: stopped, investigation left for the reclaimed attempt to close', { job: job.id, investigation: inv.id, status: outcome.status });
+      return;
+    }
     if (failures > 0) log('warn', 'some llm_calls rows were not written', { investigation: inv.id, failures });
     await d.store.finishInvestigation(inv.id, { status: outcome.status, toolCalls: outcome.toolCalls, error: outcome.error });
     log('info', 'investigation finished', { investigation: inv.id, status: outcome.status, validation: outcome.report?.validation ?? null, tool_calls: outcome.toolCalls, error: outcome.error });

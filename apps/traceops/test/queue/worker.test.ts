@@ -19,7 +19,7 @@ describe.skipIf(!DB_URL)('worker loop against real Postgres', () => {
   });
 
   const quiet = () => {};
-  const mk = (handler: (j: Job) => Promise<void>, o: { pollMs?: number; heartbeatMs?: number; retryBaseMs?: number } = {}) =>
+  const mk = (handler: (j: Job, signal: AbortSignal) => Promise<void>, o: { pollMs?: number; heartbeatMs?: number; retryBaseMs?: number } = {}) =>
     new Worker({ pool: db.pool, handler, pollMs: 20, retryBaseMs: 1, log: quiet, ...o });
   const row = async (id: string) => (await db.pool.query('SELECT *, lease_until - now() AS lease_left FROM investigation_jobs WHERE id = $1', [id])).rows[0];
   const status = async (id: string) => (await row(id)).status;
@@ -94,6 +94,28 @@ describe.skipIf(!DB_URL)('worker loop against real Postgres', () => {
     }, { heartbeatMs: 20 });
     await w.runOnce();
     expect(during).toBeGreaterThan(290);
+  });
+
+  it('aborts the handler\'s signal when the heartbeat reports the lease lost (lease reclaimed elsewhere)', async () => {
+    const id = await seedJob(db.pool, incidentId);
+    let seen: AbortSignal | null = null;
+    const w = mk(async (_job, signal) => {
+      seen = signal;
+      expect(signal.aborted).toBe(false);
+      await db.pool.query('UPDATE investigation_jobs SET attempts = attempts + 1 WHERE id = $1', [id]); // another worker's claim
+      await until(async () => signal.aborted);
+    }, { heartbeatMs: 20 });
+    expect(await w.runOnce()).toBe('done'); // resolves; completeJob no-ops because the claim is gone
+    expect(seen!.aborted).toBe(true);
+    expect(await status(id)).toBe('running'); // still the new claimer's job
+  });
+
+  it('a live lease never aborts the signal', async () => {
+    await seedJob(db.pool, incidentId);
+    let aborted: boolean | null = null;
+    const w = mk(async (_job, signal) => { await sleep(120); aborted = signal.aborted; }, { heartbeatMs: 20 });
+    expect(await w.runOnce()).toBe('done');
+    expect(aborted).toBe(false);
   });
 
   /** A pool whose first `n` UPDATEs matching `needle` throw; everything else hits the real database. */
