@@ -138,7 +138,7 @@ describe.each(SCENARIOS)('search_logs replays every %s Loki fixture', (sc) => {
     expectContractValid('log_volume', row, out);
     expect(out.status).toBe('ok');
     expect(out.step_s).toBe(60);
-    expect(row.rendered_query).toBe('sum by (severity_text) (count_over_time({service_name="demo-service"}[1m]))');
+    expect(row.rendered_query).toBe('sum by (severity_text) (count_over_time({service_name="demo-service"}[60s]))');
     for (const sev of Object.keys(out.by_severity)) expect(['error', 'warn', 'info']).toContain(sev);
     const raw = (loadFixture(sc, 'loki-volume.json') as any).data.result as any[];
     const err = raw.find((s) => s.metric.severity_text === 'error');

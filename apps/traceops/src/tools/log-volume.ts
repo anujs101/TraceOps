@@ -8,13 +8,13 @@ import { capPoints, parseSamples, seriesStats, seriesSum, type Point, type Serie
 export const logVolumeTool: ToolDef = {
   name: 'log_volume',
   description:
-    'Log lines per minute for the affected service over a window, split by severity (error, warn, info): min/max/avg/first/last/sum and a series of at most 60 points per severity. ' +
+    'Log lines per step_s seconds (60 s for windows up to about an hour) for the affected service over a window, split by severity (error, warn, info): min/max/avg/first/last/sum and a series of at most 60 points per severity. ' +
     'A severity with no lines in the window is absent, not zero. ' +
     'window is "incident", "baseline", or an explicit {start, end} in ISO 8601 with a zone, at most 60 minutes.',
   input: LogVolumeInput,
   checked: LogVolumeChecked,
 
-  render: (_a, _w, service) => renderVolumeQuery(service),
+  render: (_a, w, service) => renderVolumeQuery(service, stepFor(w, VOLUME_STEP_S)),
 
   async execute(_a, w, query, { ctx, deps, id }) {
     const step = stepFor(w, VOLUME_STEP_S);
