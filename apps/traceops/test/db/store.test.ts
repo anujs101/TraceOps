@@ -76,12 +76,29 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       const row = { investigation_id: inv.id, report: firstLiveReport, validation: 'failed' as const, violations: [], warnings: [], repair_attempted: true };
       await store.reportSink(inv.id).save(row);
       await store.reportSink(inv.id).save({ ...row, validation: 'passed' });
-      expect(await store.getReport(inv.id)).toEqual({ ...row, validation: 'passed' });
+      expect(await store.getReport(inv.id)).toEqual({ ...row, validation: 'passed', attempts: [] }); // saved without attempts → []
       await store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 4, error: null });
       const done = await store.getInvestigation(inv.id);
       expect(done).toMatchObject({ status: 'completed', tool_calls: 4, error: null });
       expect(done!.finished_at).toMatch(ISO_UTC_MS);
       expect(await store.getReport(randomUUID())).toBeNull();
+    });
+
+    it('reports.attempts (v1.7): each round validator result is written, upserted and read back in round order', async () => {
+      const inv = await newInvestigation();
+      const v0 = { rule: 'V2', path: 'observations.0.values.0', message: 'value 31.5 not in ev_1' };
+      const attempts = [
+        { round: 0, validation: 'failed' as const, violations: [v0], warnings: [] },
+        { round: 1, validation: 'passed' as const, violations: [], warnings: [{ rule: 'W1', path: 'summary', message: 'long' }] },
+      ];
+      const row = { investigation_id: inv.id, report: firstLiveReport, validation: 'passed' as const, violations: [], warnings: attempts[1]!.warnings, repair_attempted: true, attempts };
+      await store.reportSink(inv.id).save(row);
+      expect(await store.getReport(inv.id)).toEqual(row);
+      const stored = (await db.pool.query('SELECT attempts FROM reports WHERE investigation_id = $1', [inv.id])).rows[0].attempts;
+      expect(stored.map((a: any) => a.round)).toEqual([0, 1]);
+      for (const a of stored) expect(Object.keys(a).sort()).toEqual(['round', 'validation', 'violations', 'warnings']); // never report text
+      await store.reportSink(inv.id).save({ ...row, attempts: [attempts[0]!] }); // upsert replaces attempts too
+      expect((await store.getReport(inv.id))!.attempts).toEqual([attempts[0]]);
     });
 
     it('requestCancel flips cancel_requested; listInvestigations is per incident', async () => {

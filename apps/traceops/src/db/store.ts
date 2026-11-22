@@ -1,10 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { Evidence, Incident, LlmCall, toIsoUtcMs } from '@traceops/contracts';
+import { Evidence, Incident, LlmCall, toIsoUtcMs, type ValidationResult } from '@traceops/contracts';
 import type { EvidenceSink, IncidentSummary, InvestigationRow, InvestigationStore } from '../seams.ts';
 import type { ReportRow } from '../report/generate.ts';
 import type { LlmCallRecord } from '../llm/recorder.ts';
 import { toLlmCallRow } from '../llm/recorder.ts';
+
+/**
+ * One `reports.attempts` entry (persistence.md §1, v1.7): the validator result of one round, never
+ * the round's report text. LOCAL COPY: session H defines the canonical `ReportAttempt` with this
+ * name and shape in src/report/generate.ts (and `ReportRow.attempts`); at merge main replaces this
+ * with an import from there.
+ */
+export type ReportAttempt = {
+  round: number;
+  validation: 'passed' | 'failed';
+  violations: ValidationResult['violations'];
+  warnings: ValidationResult['warnings'];
+};
+/** `ReportRow` until H adds `attempts` to it; then `attempts` is required there and this is just ReportRow. */
+export type StoredReportRow = ReportRow & { attempts?: ReportAttempt[] };
 
 const iso = (d: Date): string => toIsoUtcMs(d);
 const isoN = (d: Date | null): string | null => (d ? toIsoUtcMs(d) : null);
@@ -83,13 +98,13 @@ export class PgInvestigationStore implements InvestigationStore {
     return r.rows.map(mapEvidence);
   }
 
-  async getReport(investigationId: string): Promise<ReportRow | null> {
+  async getReport(investigationId: string): Promise<(ReportRow & { attempts: ReportAttempt[] }) | null> {
     const r = await this.pool.query('SELECT * FROM reports WHERE investigation_id = $1', [investigationId]);
     const x = r.rows[0];
     if (!x) return null;
     return {
       investigation_id: x.investigation_id, report: x.report, validation: x.validation,
-      violations: x.violations, warnings: x.warnings, repair_attempted: x.repair_attempted,
+      violations: x.violations, warnings: x.warnings, repair_attempted: x.repair_attempted, attempts: x.attempts,
     };
   }
 
@@ -128,16 +143,19 @@ export class PgInvestigationStore implements InvestigationStore {
     };
   }
 
-  reportSink(investigationId: string): { save(row: ReportRow): Promise<void> } {
+  reportSink(investigationId: string): { save(row: StoredReportRow): Promise<void> } {
     return {
-      save: async (row: ReportRow) => {
+      save: async (row: StoredReportRow) => {
         if (row.investigation_id !== investigationId) throw new Error('report row belongs to another investigation');
+        // only the validator fields of each round: an earlier round's report text is never stored
+        const attempts = (row.attempts ?? []).map(({ round, validation, violations, warnings }) => ({ round, validation, violations, warnings }));
         await this.pool.query(
-          `INSERT INTO reports (investigation_id, report, validation, violations, warnings, repair_attempted)
-           VALUES ($1,$2::jsonb,$3,$4::jsonb,$5::jsonb,$6)
+          `INSERT INTO reports (investigation_id, report, validation, violations, warnings, repair_attempted, attempts)
+           VALUES ($1,$2::jsonb,$3,$4::jsonb,$5::jsonb,$6,$7::jsonb)
            ON CONFLICT (investigation_id) DO UPDATE SET report = EXCLUDED.report, validation = EXCLUDED.validation,
-             violations = EXCLUDED.violations, warnings = EXCLUDED.warnings, repair_attempted = EXCLUDED.repair_attempted`,
-          [row.investigation_id, json(row.report), row.validation, json(row.violations), json(row.warnings), row.repair_attempted]);
+             violations = EXCLUDED.violations, warnings = EXCLUDED.warnings, repair_attempted = EXCLUDED.repair_attempted,
+             attempts = EXCLUDED.attempts`,
+          [row.investigation_id, json(row.report), row.validation, json(row.violations), json(row.warnings), row.repair_attempted, json(attempts)]);
       },
     };
   }
