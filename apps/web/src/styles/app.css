@@ -69,6 +69,9 @@ td.r .stack { align-items: flex-end; }
 .proof-dot.proof-bad { background: var(--fault); border-color: var(--fault); }
 .proof-dot.proof-live { border-color: var(--accent); }
 .side-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 10px; border-top: 1px solid var(--border); }
+/* when the sidebar's incident data was last loaded (it stops refreshing off the list page) */
+.side-status { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.side-loaded { font-size: var(--t-xs); color: var(--text-3); font-variant-numeric: tabular-nums; padding-left: 16px; }
 .api-status { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-xs); color: var(--text-3); }
 .api-status.is-ok .dot { background: var(--proven); box-shadow: 0 0 0 3px var(--proven-12); }
 .api-status.is-bad { color: var(--fault); }
@@ -509,7 +512,7 @@ tr.is-active { background: var(--accent-12); }
 }
 @media (max-width: 1023px) {
   :root { --sidebar-w: 64px; }
-  .brand-name, .side-link span, .side-count, .side-label, .side-inc-main, .api-status { display: none; }
+  .brand-name, .side-link span, .side-count, .side-label, .side-inc-main, .side-status { display: none; }
   .side-link, .side-inc, .brand { justify-content: center; padding-left: 0; padding-right: 0; }
   .side-foot { flex-direction: column; padding: 10px 0; }
   .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }

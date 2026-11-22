@@ -3,18 +3,35 @@
  * Types come from the contracts package and the frozen seams; none are redeclared here.
  */
 import type { Evidence, Incident, LlmCall } from '@traceops/contracts';
-import type { InvestigationRow } from '../../traceops/src/seams.ts';
+import type { IncidentSummary, InvestigationRow } from '../../traceops/src/seams.ts';
 import type { ReportRow } from '../../traceops/src/report/generate.ts';
 
-export type { Evidence, Incident, LlmCall, InvestigationRow, ReportRow };
+export type { Evidence, Incident, IncidentSummary, LlmCall, InvestigationRow, ReportRow };
+
+/**
+ * One round of the report's validator result (persistence.md §1: reports.attempts, v1.7).
+ * Local view until H's canonical `ReportAttempt` (src/report/generate.ts) carries it; main swaps this for an import at merge.
+ * The shape here follows persistence.md; H's current type nests violations under `validation`, so readers accept both.
+ */
+export type ReportAttempt = {
+  round: number;
+  validation?: 'passed' | 'failed' | { passed?: boolean; violations?: Violation[]; warnings?: Violation[] };
+  violations?: Violation[];
+  warnings?: Violation[];
+};
+export type Violation = { rule: string; path: string; message: string };
+/** `attempts` is optional: absent on rows stored before v1.7 and until H writes it. */
+export type ReportRowView = ReportRow & { attempts?: ReportAttempt[] };
 
 export interface Api {
   listIncidents(): Promise<Incident[]>;
+  /** v1.7: one row per incident, one request per poll. */
+  listIncidentSummaries(): Promise<IncidentSummary[]>;
   getIncident(id: string): Promise<Incident | null>;
   listInvestigations(incidentId: string): Promise<InvestigationRow[]>;
   getInvestigation(id: string): Promise<InvestigationRow | null>;
   listEvidence(investigationId: string): Promise<Evidence[]>;
-  getReport(investigationId: string): Promise<ReportRow | null>;
+  getReport(investigationId: string): Promise<ReportRowView | null>;
   listLlmCalls(investigationId: string): Promise<LlmCall[]>;
   rerun(incidentId: string): Promise<{ job_id: string }>;
   cancel(investigationId: string): Promise<void>;
@@ -35,6 +52,7 @@ export function httpApi(base = ''): Api {
   const id = encodeURIComponent;
   return {
     listIncidents: () => req('/incidents'),
+    listIncidentSummaries: () => req('/incidents/summary'),
     getIncident: (i) => req(`/incidents/${id(i)}`, undefined, true),
     listInvestigations: (i) => req(`/incidents/${id(i)}/investigations`),
     getInvestigation: (i) => req(`/investigations/${id(i)}`, undefined, true),

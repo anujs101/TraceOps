@@ -1,19 +1,19 @@
 import type { MouseEvent } from 'react';
 import { between, clock, duration, elapsed, relative } from '../lib/format.ts';
-import type { IncidentSummary } from '../lib/summaries.ts';
+import { reportUnreadable, type IncidentSummary } from '../lib/summaries.ts';
 import { useNow, type Load } from '../lib/useLoad.ts';
 import { CATEGORY, Confidence, Proof, Severity, Status } from '../ui/Badge.tsx';
 import { Card, CardHeader, Kpi } from '../ui/Card.tsx';
 import { TopBar } from '../ui/Shell.tsx';
 import { ApiProblem, Empty, Skeleton } from '../ui/States.tsx';
 
-const ttrOf = (s: IncidentSummary) => (s.latest?.finished_at && s.row ? between(s.incident.detected_at, s.latest.finished_at) : null);
+const ttrOf = (s: IncidentSummary) => (s.latest?.finished_at && s.latest_report ? between(s.incident.detected_at, s.latest.finished_at) : null);
 
 /** Display-only counts over the loaded incidents (not evidence; labelled as such). */
 function kpis(list: IncidentSummary[]) {
   const open = list.filter((s) => s.incident.status === 'open').length;
-  const reports = list.filter((s) => s.row);
-  const validated = reports.filter((s) => s.row!.validation === 'passed').length;
+  const reports = list.filter((s) => s.latest_report);
+  const validated = reports.filter((s) => s.latest_report!.validation === 'passed').length;
   const ttrs = list.map(ttrOf).filter((x): x is number => x !== null).sort((a, b) => a - b);
   const median = ttrs.length ? (ttrs.length % 2 ? ttrs[(ttrs.length - 1) / 2]! : (ttrs[ttrs.length / 2 - 1]! + ttrs[ttrs.length / 2]!) / 2) : null;
   const running = list.filter((s) => s.latest?.status === 'running').length;
@@ -69,7 +69,8 @@ export function IncidentList({ sums: load }: { sums: Load<IncidentSummary[]> }) 
 }
 
 function Row({ s, now }: { s: IncidentSummary; now: number }) {
-  const { incident: i, latest, row, top } = s;
+  const { incident: i, latest, latest_report: row } = s;
+  const top = row?.top_hypothesis ?? null;
   const href = `#/incidents/${i.id}`;
   const ttr = ttrOf(s);
   const go = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('a')) window.location.hash = href.slice(1); };
@@ -95,7 +96,7 @@ function Row({ s, now }: { s: IncidentSummary; now: number }) {
       </td>
       <td className="inc-hyp">
         {top ? <span className="hyp-inline"><span className="hyp-name">{CATEGORY[top.category] ?? top.category}</span><Confidence value={top.confidence} /></span>
-          : <span className="quiet">{!latest ? 'Not investigated' : latest.status === 'running' ? 'Investigating…' : latest.status === 'failed' ? 'Investigation failed' : row ? 'No hypothesis' : 'No report'}</span>}
+          : <span className="quiet">{!latest ? 'Not investigated' : latest.status === 'running' ? 'Investigating…' : latest.status === 'failed' ? 'Investigation failed' : reportUnreadable(s) ? 'Report unreadable' : 'No report'}</span>}
       </td>
       <td>{latest?.status === 'running' ? <span className="quiet">—</span> : <Proof row={row} compact />}</td>
     </tr>
