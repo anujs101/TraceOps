@@ -7,7 +7,8 @@ import { PgInvestigationStore } from '../../src/db/store.ts';
 import { MemoryRecorder, RecordingProvider, toLlmCallRow } from '../../src/llm/index.ts';
 import { GroqProvider } from '../../src/llm/groq/adapter.ts';
 import { FakeGroqClient, textResponse } from '../llm/fakes.ts';
-import { evidence as fixtureEvidence, firstLiveReport } from '../fixtures/first-live-report.ts';
+import { evidence as fixtureEvidence, firstLiveReport, repairedReport } from '../fixtures/first-live-report.ts';
+import { generateValidatedReport } from '../../src/report/generate.ts';
 import { DB_URL, createTestDb, seedIncident, type TestDb } from './helpers.ts';
 
 describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () => {
@@ -91,6 +92,22 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       await store.reportSink(inv.id).save({ investigation_id: inv.id, report: firstLiveReport, validation: 'passed', violations: [], warnings: [], repair_attempted: false });
       await store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 4, error: null });
       expect(await store.getInvestigation(inv.id)).toMatchObject({ status: 'failed', error: 'worker_lost' });
+    });
+
+    it('reports.attempts end to end: generateValidatedReport (repair round) → Pg reportSink.save → getReport', async () => {
+      const inv = await newInvestigation();
+      const client = new FakeGroqClient([textResponse(JSON.stringify(firstLiveReport)), textResponse(JSON.stringify(repairedReport))]);
+      const provider = new RecordingProvider(new GroqProvider(client, { model: 'm', reasoningEffort: null }), new MemoryRecorder());
+      const { row } = await generateValidatedReport(provider, [{ role: 'user', content: 'write the report' }], fixtureEvidence,
+        { investigationId: inv.id, sink: store.reportSink(inv.id), maxOutputTokens: 100 });
+      expect(row.attempts!.map((a) => [a.round, a.validation])).toEqual([[0, 'failed'], [1, 'passed']]);
+      expect(row.attempts![0]!.violations.length).toBeGreaterThan(0);
+
+      const got = await store.getReport(inv.id);
+      expect(got!.attempts).toEqual(row.attempts); // exactly what the generator built, in round order
+      expect(got).toMatchObject({ validation: 'passed', repair_attempted: true });
+      const raw = (await db.pool.query('SELECT attempts FROM reports WHERE investigation_id = $1', [inv.id])).rows[0].attempts;
+      for (const a of raw) expect(Object.keys(a).sort()).toEqual(['round', 'validation', 'violations', 'warnings']); // never report text
     });
 
     it('reports.attempts (v1.7): each round validator result is written, upserted and read back in round order', async () => {

@@ -1,25 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { Evidence, Incident, LlmCall, ReportApi, toIsoUtcMs, type ValidationResult } from '@traceops/contracts';
+import { Evidence, Incident, LlmCall, ReportApi, toIsoUtcMs } from '@traceops/contracts';
 import type { EvidenceSink, IncidentSummary, InvestigationRow, InvestigationStore } from '../seams.ts';
-import type { ReportRow } from '../report/generate.ts';
+import type { ReportAttempt, ReportRow } from '../report/generate.ts';
 import type { LlmCallRecord } from '../llm/recorder.ts';
 import { toLlmCallRow } from '../llm/recorder.ts';
 
-/**
- * One `reports.attempts` entry (persistence.md §1, v1.7): the validator result of one round, never
- * the round's report text. LOCAL COPY: session H defines the canonical `ReportAttempt` with this
- * name and shape in src/report/generate.ts (and `ReportRow.attempts`); at merge main replaces this
- * with an import from there.
- */
-export type ReportAttempt = {
-  round: number;
-  validation: 'passed' | 'failed';
-  violations: ValidationResult['violations'];
-  warnings: ValidationResult['warnings'];
-};
-/** `ReportRow` until H adds `attempts` to it; then `attempts` is required there and this is just ReportRow. */
-export type StoredReportRow = ReportRow & { attempts?: ReportAttempt[] };
+// `reports.attempts` entries use H's canonical ReportAttempt (src/report/generate.ts, persistence.md §1 v1.7).
+// ReportRow.attempts stays optional in the type until session I merges; save() writes [] when absent,
+// and getReport() always returns an array.
 
 const iso = (d: Date): string => toIsoUtcMs(d);
 const isoN = (d: Date | null): string | null => (d ? toIsoUtcMs(d) : null);
@@ -178,9 +167,9 @@ export class PgInvestigationStore implements InvestigationStore {
     };
   }
 
-  reportSink(investigationId: string): { save(row: StoredReportRow): Promise<void> } {
+  reportSink(investigationId: string): { save(row: ReportRow): Promise<void> } {
     return {
-      save: async (row: StoredReportRow) => {
+      save: async (row: ReportRow) => {
         if (row.investigation_id !== investigationId) throw new Error('report row belongs to another investigation');
         // only the validator fields of each round: an earlier round's report text is never stored
         const attempts = (row.attempts ?? []).map(({ round, validation, violations, warnings }) => ({ round, validation, violations, warnings }));

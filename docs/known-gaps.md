@@ -12,7 +12,7 @@ These are recorded and not fixed. Each one is either a deliberate deferral or wa
 - **[v1.7 → G]** **Reopen job key.** A reopened incident reuses `incident:<id>:auto`, so it is never investigated again (`docs/proposals/detection-reopen-job-key.md`).
 
 ## Worker / queue (session C)
-- **[G, no contract change]** **Stale handler after a lost lease.** The worker does not abort a handler whose lease was lost, so a reclaim can run it concurrently. The job handler closes the stale investigation row as `failed('worker_lost')` on reclaim, but not the concurrent writes.
+- **[G: closed 2026-11-22, see the lost-lease window below]** **Stale handler after a lost lease.** The worker does not abort a handler whose lease was lost, so a reclaim can run it concurrently. The job handler closes the stale investigation row as `failed('worker_lost')` on reclaim, but not the concurrent writes.
 
 ## Tools (session B)
 - **[v1.7 → H]** **Step size.** Windows of 59–60 min get a step over 60 s, so `log_volume` sums under-count and `query_metric` samples `rate[1m]` at 75 s (`docs/proposals/tools-step-size.md`).
@@ -37,3 +37,13 @@ These are recorded and not fixed. Each one is either a deliberate deferral or wa
 - **[v1.7]** V3 doesn't check timeline placeholders (`docs/proposals/validator-timeline-placeholders.md`).
 - **[v1.7 → G, I]** The incident list is N+1 and all-or-nothing (`docs/proposals/api-incident-summary.md`).
 - **[I, no contract change]** The F-review leftovers in `docs/runs/OVERNIGHT.md`.
+
+## Added after the G/H merges (2026-11-22)
+- **Lost-lease window (accepted; session G's reasoning).**
+  - The worker aborts a handler only when a heartbeat reports the claim gone, so a stale run can keep going for **up to one heartbeat interval (30 s)** after its lease expired.
+  - A write that is **already in flight** when the abort fires still completes. The handler checks the signal before each write, not during it.
+  - After the abort, the stale run writes nothing more except its `llm_calls` rows (paid provider attempts) and closing its own row as `failed('worker_lost')`. `finishInvestigation` only updates a `running` row, so a stale run can never overwrite the reclaimer's status.
+  - **Why accepted:** the lease (5 min) outlives the 3-min investigation budget. A lease therefore expires only when the heartbeats themselves fail, and closing the window fully would need a lease check inside every write.
+  - **Wider case (code-review nit):** a heartbeat that **throws** (DB unreachable) only logs and never aborts. During a DB outage longer than the lease, the stale handler keeps running until the first heartbeat after recovery returns false. A fix would abort once the time since the last successful heartbeat approaches the lease.
+- **[H] The ~450-char summary target is untested live.** The investigator prompt asks for a summary of about 450 characters (600 is the hard V0 limit, v1.7), and the V0 repair text points at the measured length. Neither has been run against a live model. Its effect on real summary lengths is unknown until the next eval round. The baseline for comparison is 17 stored summaries, 395–605 chars, median 513 (`docs/proposals/report-summary-length.md`).
+- **[proposal] `log_volume`'s first point counts one step before the window.** Loki counts `(t − step, t]`, so the point at `start` includes up to one `step_s` (60 s in S1/S2) of lines from before the window. The v1.7 wording "the true count over the window" overstates this (`docs/proposals/tools-log-volume-boundary.md`).
