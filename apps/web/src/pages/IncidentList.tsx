@@ -96,7 +96,7 @@ function Row({ s, now }: { s: IncidentSummary; now: number }) {
       </td>
       <td className="inc-hyp">
         {top ? <span className="hyp-inline"><span className="hyp-name">{CATEGORY[top.category] ?? top.category}</span><Confidence value={top.confidence} /></span>
-          : <span className="quiet">{!latest ? 'Not investigated' : latest.status === 'running' ? 'Investigating…' : latest.status === 'failed' ? 'Investigation failed' : reportUnreadable(s) ? 'Report unreadable' : 'No report'}</span>}
+          : <span className="quiet">{!latest ? 'Not investigated' : latest.status === 'running' ? 'Investigating…' : latest.status === 'failed' ? 'Investigation failed' : reportUnreadable(s) ? 'Report unreadable' : s.latest_report ? 'No hypothesis' : 'No report'}</span>}
       </td>
       <td>{latest?.status === 'running' ? <span className="quiet">—</span> : <Proof row={row} compact />}</td>
     </tr>
