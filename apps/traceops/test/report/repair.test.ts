@@ -115,3 +115,31 @@ describe('validator rules beyond the live report', () => {
     expect(validateReport(r, ev).violations).toEqual([]);
   });
 });
+
+describe('reports.attempts (persistence.md §1, v1.7)', () => {
+  it('a repair run stores both rounds in order: validator output only, no report text', async () => {
+    const { rows, sink } = sinkOf();
+    const { provider } = providerWith(firstLiveReport, repairedReport);
+    const out = await run(provider, sink);
+    const attempts = rows[0]!.attempts!;
+    expect(attempts).toHaveLength(2);
+    expect(attempts.map((a) => a.round)).toEqual([0, 1]);
+    expect(attempts.map((a) => a.validation)).toEqual(['failed', 'passed']);
+    expect(attempts[0]!.violations).toEqual(out.attempts[0]!.validation.violations);
+    expect(attempts[0]!.violations.length).toBeGreaterThan(0);
+    expect(attempts[1]!.violations).toEqual([]);
+    for (const a of attempts) expect(Object.keys(a).sort()).toEqual(['round', 'validation', 'violations', 'warnings']);
+    // never earlier (or final) report text: the stored attempts carry none of the report's statements
+    const text = JSON.stringify(attempts);
+    expect(text).not.toContain((firstLiveReport as any).summary);
+    expect(text).not.toContain((repairedReport as any).summary);
+    expect(text).not.toContain((firstLiveReport as any).observations[0].statement);
+  });
+
+  it('a first-pass success stores one entry', async () => {
+    const { rows, sink } = sinkOf();
+    const { provider } = providerWith(repairedReport);
+    await run(provider, sink);
+    expect(rows[0]!.attempts).toEqual([{ round: 0, validation: 'passed', violations: [], warnings: expect.any(Array) }]);
+  });
+});
