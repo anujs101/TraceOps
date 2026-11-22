@@ -95,14 +95,17 @@ describe('transport behaviour', () => {
     if (!r.ok) expect(r.kind).toBe('http');
   });
 
-  it('times out per attempt (retry once) with kind=timeout', async () => {
+  it('a timeout is not retried: worst case is one timeout, not two (tools.md §1)', async () => {
     let n = 0;
     const hang = ((_u: unknown, init?: RequestInit) => {
       n++;
       return new Promise((_res, rej) => init!.signal!.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))));
     }) as unknown as typeof fetch;
-    const r = await promQueryRange(q, { fetch: hang, timeoutMs: 20 });
-    expect(n).toBe(2);
+    const t0 = Date.now();
+    const r = await promQueryRange(q, { fetch: hang, timeoutMs: 200 });
+    const elapsed = Date.now() - t0;
+    expect(n).toBe(1);
+    expect(elapsed).toBeLessThan(380); // two timeouts would be >= 400 ms
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.kind).toBe('timeout');
   });
