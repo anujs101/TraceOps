@@ -12,7 +12,7 @@
  * Changing this file follows the same rule as a contract change: stop, write a
  * proposal in docs/proposals/, and let the main session decide.
  */
-import type { Evidence, Incident, LlmCall } from '@traceops/contracts';
+import type { Evidence, Incident, LlmCall, Report } from '@traceops/contracts';
 import type { LocalTool } from './llm/tool-loop.ts';
 import type { LlmProvider } from './llm/types.ts';
 import type { ReportRow } from './report/generate.ts';
@@ -87,9 +87,27 @@ export type InvestigationRow = {
   error: string | null;
 };
 
+/**
+ * v1.7: one row of the incident list, read in one query (docs/proposals/api-incident-summary.md).
+ * `latest_report` is null while the latest investigation runs or has no report; `top_hypothesis`
+ * is null when the stored report does not parse as ReportApi (never an error).
+ */
+export type IncidentSummary = {
+  incident: Incident;
+  latest: InvestigationRow | null;
+  latest_report: {
+    validation: 'passed' | 'failed';
+    repair_attempted: boolean;
+    top_hypothesis: Report['hypotheses'][number] | null;
+  } | null;
+  investigation_count: number;
+};
+
 /** Read and write access the worker and API need (persistence.md §1). Times are IsoUtcMs. */
 export interface InvestigationStore {
   listIncidents(): Promise<Incident[]>;
+  /** v1.7: newest incident first; backs GET /api/incidents/summary. */
+  listIncidentSummaries(): Promise<IncidentSummary[]>;
   getIncident(id: string): Promise<Incident | null>;
   listInvestigations(incidentId: string): Promise<InvestigationRow[]>;
   getInvestigation(id: string): Promise<InvestigationRow | null>;

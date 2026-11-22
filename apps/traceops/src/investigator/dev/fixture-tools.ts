@@ -26,6 +26,7 @@ export const S1_INCIDENT: Incident = {
   group: 'http',
   status: 'open',
   severity: 'critical',
+  first_started_at: '2026-11-16T18:27:00.000Z',
   started_at: '2026-11-16T18:27:00.000Z',
   detected_at: '2026-11-16T18:27:30.000Z',
   resolved_at: null,

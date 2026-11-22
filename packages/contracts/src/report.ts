@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { ISO_UTC_MS } from './time.ts';
 
+/** evidence-and-report.md §2: hard limit on `summary` (V0). */
+export const SUMMARY_MAX_CHARS = 600;
+
 export const CATEGORIES = ['db_pool_exhaustion', 'cpu_saturation', 'memory_pressure', 'dependency_latency', 'other'] as const;
 
 /**
@@ -15,7 +18,7 @@ export const CATEGORIES = ['db_pool_exhaustion', 'cpu_saturation', 'memory_press
  */
 export const ReportApi = z.object({
   status: z.enum(['probable_cause', 'insufficient_evidence']),
-  summary: z.string(),
+  summary: z.string().describe(`Plain prose, at most ${SUMMARY_MAX_CHARS} characters. No numbers and no {placeholders}.`), // v1.7
   observations: z.array(z.object({
     id: z.string(),
     statement: z.string(),
@@ -43,7 +46,10 @@ export type Report = z.infer<typeof ReportApi>;
 /** Structural constraints the API cannot enforce (run before semantic validation V1–V8). */
 export const Report = ReportApi.superRefine((r, ctx) => {
   const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
-  if (r.summary.length > 600) issue(['summary'], 'summary must be <= 600 chars');
+  if (r.summary.length > SUMMARY_MAX_CHARS) {
+    // v1.7: state the measured length so the repair round knows how much to cut
+    issue(['summary'], `summary is ${r.summary.length} chars; must be <= ${SUMMARY_MAX_CHARS} (cut at least ${r.summary.length - SUMMARY_MAX_CHARS})`);
+  }
   const ids = new Set<string>();
   r.observations.forEach((o, i) => {
     if (!/^obs_[1-9]\d*$/.test(o.id)) issue(['observations', i, 'id'], 'id must be obs_N');

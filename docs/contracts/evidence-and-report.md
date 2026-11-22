@@ -28,7 +28,7 @@ Append-only. `result` and `stats` are computed by our code, never by the model.
 ```ts
 type Report = {
   status: "probable_cause" | "insufficient_evidence";
-  summary: string;                         // no quantities (warning-free prose)
+  summary: string;                         // no quantities (warning-free prose); ≤ 600 chars. v1.7: ReportApi carries this limit as the field's description, and the V0 message states the actual length
   observations: {
     id: `obs_${n}`;
     statement: string;                     // quantities ONLY as {key} placeholders
@@ -54,7 +54,7 @@ Example: `"Connections in use rose to {used_max} of {pool_max}"` with `values: [
 Instead of scanning prose for digits, numbers are **structured data**:
 1. **Quantities** go in `values` and appear in prose as `{key}`.
 2. The validator only flags tokens that **read as quantities**: bare numbers (`10`, `0.47`, `21%`, `1,000`) and unit-suffixed numbers (`2.4s`, `950ms`, `3x`).
-3. **Identifiers are never quantities:** `p95`, `p99`, `5xx`, `v1.0.1`, `1.0.1`, `ev_3`, `/orders`, `HTTP/1.1`, metric and label names.
+3. **Identifiers are never quantities:** `p95`, `p99`, `5xx`, `v1.0.1`, `1.0.1`, `ev_3`, `/orders`, `HTTP/1.1`, metric and label names. v1.7: also when followed by closing punctuation in any order, e.g. `(version 1.0.1).`
 4. **Context allowlist:** a bare integer that appears in the investigation's evidence as an identifier (HTTP status codes such as `500`/`409`, service versions) is allowed. So "HTTP 500 responses" passes when a 500 exists in the evidence, and "HTTP 503" fails if it doesn't.
 5. **Clock times** (`18:03`, ISO) are not quantities. They produce a **warning** (times belong in the timeline), not a violation.
 
@@ -68,7 +68,7 @@ The executable table of passing and failing phrases is in `test/quantities.test.
 | V0 | Structure | `Report` (checked schema) fails |
 | V1 | Evidence exists | a cited evidence id is unknown, or its status ≠ `ok` |
 | V2 | Values grounded | `resolveField(evidence, field)` is undefined, or `!valueMatches(value, resolved)` |
-| V3 | Quantities bound | `findUnboundQuantities()` returns an `unbound_quantity` in an observation, hypothesis, summary or timeline event; or a `{key}` has no value; or a value key is unused. Hypothesis placeholders must belong to observations the hypothesis cites |
+| V3 | Quantities bound | `findUnboundQuantities()` returns an `unbound_quantity` in an observation, hypothesis, summary or timeline event; or a `{key}` has no value; or a value key is unused. Hypothesis placeholders must belong to observations the hypothesis cites. v1.7: a `{key}` in a timeline event must be bound by some observation's `values` (keys are unique report-wide); timeline entries have no values of their own |
 | V4 | Hypotheses supported | a cited observation id is unknown |
 | V5 | High confidence needs two sources | a `high` hypothesis's supporting observations don't cite both a `prometheus` and a `loki` evidence row |
 | V6 | Timeline grounded | `at` is outside every queried window, or the event cites no evidence |
@@ -77,7 +77,7 @@ The executable table of passing and failing phrases is in `test/quantities.test.
 
 **Warnings (never fail a report):** `time_literal` in prose; quantities in `recommendations` (proposals, not facts, e.g. "raise max to 20"); `gaps` empty while some evidence has status `error`.
 
-**On violations:** one repair round with the violation list. Then persist as `validation: "failed"` with violations; the UI shows it as **unvalidated**. Our code never silently edits a report.
+**On violations:** one repair round with the violation list. Then persist as `validation: "failed"` with violations; the UI shows it as **unvalidated**. Our code never silently edits a report. v1.7: each round's validator result is stored in `reports.attempts` (`persistence.md` §1), so it can be seen what the repair round fixed.
 
 ## 5. UI requirements
 Rendered numbers and evidence chips open `rendered_query`, `window`, `status` and `result`. Hypotheses show supporting and contradicting observations. `gaps`, warnings and validation status are always visible.

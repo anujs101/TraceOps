@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { Evidence, Incident, LlmCall, toIsoUtcMs } from '@traceops/contracts';
-import type { EvidenceSink, InvestigationRow, InvestigationStore } from '../seams.ts';
+import type { EvidenceSink, IncidentSummary, InvestigationRow, InvestigationStore } from '../seams.ts';
 import type { ReportRow } from '../report/generate.ts';
 import type { LlmCallRecord } from '../llm/recorder.ts';
 import { toLlmCallRow } from '../llm/recorder.ts';
@@ -13,7 +13,7 @@ const json = (v: unknown): string => JSON.stringify(v);
 export function mapIncident(r: any): Incident {
   return Incident.parse({
     id: r.id, fingerprint: r.fingerprint, service: r.service, group: r.group, status: r.status, severity: r.severity,
-    started_at: iso(r.started_at), detected_at: iso(r.detected_at), resolved_at: isoN(r.resolved_at),
+    first_started_at: iso(r.first_started_at), started_at: iso(r.started_at), detected_at: iso(r.detected_at), resolved_at: isoN(r.resolved_at),
     reopen_count: r.reopen_count, trigger: r.trigger,
   });
 }
@@ -54,6 +54,11 @@ export class PgInvestigationStore implements InvestigationStore {
   async listIncidents(): Promise<Incident[]> {
     const r = await this.pool.query('SELECT * FROM incidents ORDER BY detected_at DESC, id');
     return r.rows.map(mapIncident);
+  }
+
+  /** v1.7 seam. Stub until session G (docs/specs/G-core.md §5.5) writes the one-query version. */
+  async listIncidentSummaries(): Promise<IncidentSummary[]> {
+    throw new Error('listIncidentSummaries: not implemented yet (session G, contracts v1.7)');
   }
 
   async getIncident(id: string): Promise<Incident | null> {

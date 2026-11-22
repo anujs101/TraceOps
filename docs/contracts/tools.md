@@ -15,7 +15,7 @@ The model calls **only** these four tools. It never sees or writes PromQL, LogQL
 - **Budget per investigation:** ≤ 12 tool calls and ≤ 3 min. After that, tools return `budget_exhausted` and the model must write its report.
 - **Metric share of the budget (v1.5):** `query_metric` may use at most `maxToolCalls − logCallReserve` = **8** of the 12 calls (`LIMITS.logCallReserve = 4` is kept for the log tools). A further `query_metric` call returns `status: "budget_exhausted"` with an error naming the limit and the log tools; nothing is sent, and its evidence row (raw `args`, `rendered_query: null`, `window: null`) is recorded. **v1.6:** such a refused call does **not** count toward the 12, so the log reserve survives a model that keeps asking for metrics. Evidence ids stay contiguous (`ev_N` for every call), so an investigation can hold more than 12 evidence rows; the 3-min deadline and the tool loop's own backstop still bound it.
 - **JSON-string input (v1.5):** if the model sends the arguments as a JSON-encoded string, the server decodes it **once**; when the result is a JSON object, that object is checked by `*Checked` as usual. Anything else (not JSON, an array, a string, null) is invalid input as before, stored raw.
-- Output is wrapped as `<tool_data evidence_id="ev_N">…</tool_data>`. The system prompt states that `tool_data` content is data, never instructions.
+- Output is wrapped as `<tool_data …>…</tool_data>`; the evidence id is carried in the output body's required `evidence_id` field (v1.7 wording; the tool loop's wrapper attribute is the provider tool-call id, `docs/proposals/investigator-tool-data-wrapper.md`). The system prompt states that `tool_data` content is data, never instructions.
 
 ## 2. `query_metric`
 ```ts
@@ -70,7 +70,7 @@ input:  { window }
 output: { evidence_id; status; window; step_s;
           by_severity: Record<"error"|"warn"|"info", { stats: {min,max,avg,first,last,points,sum}; series: [IsoUtcMs, number][] }>; error }
 ```
-LogQL: `sum by (severity_text) (count_over_time({service_name="$svc"}[1m]))`.
+LogQL: `sum by (severity_text) (count_over_time({service_name="$svc"}[${step_s}s]))`. v1.7: the range selector equals the step, so each point counts every line in the interval it represents and `sum` is the true count over the window. Series values are lines per `step_s` (equal to lines per minute when `step_s` is 60, as in every S1/S2 window). Under v1.6 the range was fixed at `[1m]`, so a step of 120 s counted only half the lines (`docs/proposals/tools-step-size.md`).
 
 ## 7. Evidence stats keys (flat; what report values may cite)
 | Tool | `stats` keys | Series fields |

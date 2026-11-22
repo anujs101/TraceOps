@@ -41,8 +41,8 @@
 | `GROQ_MODEL` | TraceOps | `openai/gpt-oss-20b` (default; the model id every live Groq response reported) |
 | `GROQ_TIMEOUT_MS` | TraceOps | `30000` |
 | `DEEPSEEK_API_KEY` | TraceOps | v1.2. **Required when `LLM_PROVIDER=deepseek`**; read only by the DeepSeek adapter; never logged, never in fixtures or `llm_calls` |
-| `DEEPSEEK_BASE_URL` | TraceOps | v1.2. `https://api.deepseek.com` (default; DeepSeek's OpenAI-compatible host). https required (http only for localhost) |
-| `DEEPSEEK_MODEL` | TraceOps | v1.2. `deepseek-flash` (default, from DeepSeek's docs 2026-11-19; **to be confirmed by session E's live smoke test**) |
+| `DEEPSEEK_BASE_URL` | TraceOps | v1.2. `https://api.deepseek.com` (default; DeepSeek's OpenAI-compatible host). The **host** only: the adapter appends `/beta` itself, because strict tool schemas are served only there (v1.7). https required (http only for localhost) |
+| `DEEPSEEK_MODEL` | TraceOps | v1.2. `deepseek-flash` (default; confirmed live 2026-11-19: the API reports this model id) |
 | `DEEPSEEK_TIMEOUT_MS` | TraceOps | v1.2. `30000` |
 | `GROQ_REASONING_EFFORT` | TraceOps | unset, or `low` / `medium` / `high` |
 | `FAULT`, `CPU_ITER`, `SERVICE_VERSION` | demo-service | see `scenario-db-pool.md` |
@@ -80,12 +80,13 @@ Secrets live only in the git-ignored `.env` at the repo root. `.env.example` (co
 - structured output as `response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } }`
 - HTTP 400 with `tool_use_failed` or `json_validate_failed` → `invalid_generation`. Observed live, even in strict mode.
 
-**DeepSeek specifics (v1.2; adapter by session E, not yet implemented):**
-- OpenAI-compatible Chat Completions at `DEEPSEEK_BASE_URL`, bearer auth with `DEEPSEEK_API_KEY`. Session E chooses an OpenAI-compatible SDK or `fetch`; either way the SDK's own retries are disabled (rule 5).
-- Tool calls as `type: function`, `tool_choice: auto`; structured output in a separate request (rule above).
-- Structured output uses DeepSeek's strictest documented mode. Which mode that is (JSON-schema strict vs JSON-object output) is **open until E verifies it live**; whatever it is, `Report` and V0–V8 still run server-side.
-- E maps DeepSeek's HTTP errors into `LLM_ERROR_KINDS` from DeepSeek's error-code documentation and records the mapping in its handoff.
-- The default model id is **to be confirmed** by E's live smoke test (the model the API reports); a wrong id is amended in a follow-up contract commit.
+**DeepSeek specifics (v1.2; verified and amended in v1.7, adapter by session E in `src/llm/deepseek/`):**
+- `openai` SDK against the OpenAI-compatible Chat Completions API at `DEEPSEEK_BASE_URL` + `/beta`, bearer auth with `DEEPSEEK_API_KEY`. `maxRetries: 0` (rule 5). Thinking mode disabled.
+- `chat()`: every tool is sent as `type: function` with `strict: true`, `tool_choice: auto`.
+- `structured()`: DeepSeek has no `json_schema` response format, so its strictest mode is **one forced strict tool call**: a single tool `submit_report` whose parameters are the `ReportApi` schema, forced via `tool_choice`; its parsed arguments are the result. Structured output stays a separate request from tool calling. `Report` and V0–V8 still run server-side.
+- **Wire schema:** `minLength`, `maxLength`, `minItems`, `maxItems` and `uniqueItems` are stripped from the schemas sent to DeepSeek (strict mode rejects them); zod still enforces them locally. Today this is a no-op, because the contract API schemas use none of them.
+- **Error mapping** (HTTP status → `LLM_ERROR_KINDS`): 401/402/403 → `auth` (402 = insufficient balance, needs the operator); 408 → `timeout`; 429 → `rate_limit` (`retry-after` honoured if sent); 503 → `capacity`; 500/504/other 5xx → `server`; other 4xx → `bad_request`; SDK timeout/connection/abort → `timeout`/`connection`/`aborted`. No 400 maps to `invalid_generation`: DeepSeek documents none and none has been seen live.
+- **Verified:** one live smoke test (2026-11-19; strict mode accepted all 4 tool schemas and `ReportApi`, model id `deepseek-flash`) and eval rounds 2–3 on DeepSeek (`docs/runs/EVAL.md`, `EVAL-round3.md`). DeepSeek error codes other than success have not been seen live.
 
 **Error handling:**
 - **Retried:** only the kinds in `RETRYABLE_LLM_ERRORS`, with backoff that honours `retry_after_ms`.
