@@ -1,6 +1,9 @@
 /**
  * Runs scenario S1 (pool_leak) or S2 (cpu_burn) live and prints the SignalSummary + scenarioValid().
- * Usage: tsx scripts/run-scenario.ts S1|S2      (needs `npm run build` and `docker compose -f infra/compose.yml up -d`)
+ * Usage: tsx scripts/run-scenario.ts S1|S2 [--dry-run]   (needs `npm run build` and `docker compose -f infra/compose.yml up -d`)
+ * Output: runs/<S>-<UTC>-summary.json and runs/<S>-<UTC>-app.log, one pair per run. The committed
+ * runs/S1-summary.json / S2-summary.json are session A's acceptance evidence and are never written.
+ * --dry-run touches nothing live (no Prometheus, app or load): it writes a stub summary to the run's path.
  *
  * Timeline (docs/contracts/scenario-db-pool.md "Load profile"):
  *   0. cool-down: wait until Prometheus holds no demo-service samples from the last 5 min
@@ -40,6 +43,17 @@ const APP = 'http://localhost:8080';
 const HERE = path.dirname(fileURLToPath(import.meta.url ?? `file://${__filename}`));
 const SVC_DIR = path.resolve(HERE, '..');
 const RUNS = path.join(SVC_DIR, 'runs');
+
+/** UTC run stamp for file names, e.g. 20261122T101500Z. */
+const runStamp = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/[-:]/g, '');
+/** The committed evidence files this script must never write. */
+const COMMITTED = new Set(['S1-summary.json', 'S2-summary.json']);
+function runPaths(scenario: Scenario, d: Date) {
+  const stamp = runStamp(d);
+  const summary = `${scenario}-${stamp}-summary.json`;
+  if (COMMITTED.has(summary)) throw new Error(`refusing to write committed evidence ${summary}`);
+  return { stamp, summary: path.join(RUNS, summary), appLog: path.join(RUNS, `${scenario}-${stamp}-app.log`) };
+}
 
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 const log = (m: string) => console.log(`[${new Date().toISOString()}] ${m}`);
@@ -100,10 +114,19 @@ async function stopApp(p: ChildProcess) {
 
 async function main() {
   const scenario = process.argv[2] as Scenario;
-  if (scenario !== 'S1' && scenario !== 'S2') throw new Error('usage: run-scenario.ts S1|S2');
+  const extra = process.argv.slice(3);
+  if ((scenario !== 'S1' && scenario !== 'S2') || extra.some((a) => a !== '--dry-run')) throw new Error('usage: run-scenario.ts S1|S2 [--dry-run]');
+  const dryRun = extra.includes('--dry-run');
   const fault = scenario === 'S1' ? 'pool_leak' : 'cpu_burn';
   mkdirSync(RUNS, { recursive: true });
-  const appLog = path.join(RUNS, `${scenario}-app.log`);
+  const paths = runPaths(scenario, new Date());
+  const appLog = paths.appLog;
+  log(`run ${paths.stamp}: summary → ${path.relative(SVC_DIR, paths.summary)}, app log → ${path.relative(SVC_DIR, appLog)}`);
+  if (dryRun) {
+    writeFileSync(paths.summary, JSON.stringify({ scenario, dry_run: true, stamp: paths.stamp }, null, 2));
+    log('dry run: nothing live was touched');
+    return;
+  }
   const iso = (s: number) => new Date(s * 1000).toISOString();
   const now = () => Math.floor(Date.now() / 1000);
 
@@ -182,7 +205,7 @@ async function main() {
     };
     const verdict = scenarioValid(scenario, summary);
     const times = { tBaselineStart: iso(tBaselineStart), tDeploy: iso(tDeploy), tDrop: iso(tDrop), tEnd: iso(tEnd) };
-    writeFileSync(path.join(RUNS, `${scenario}-summary.json`), JSON.stringify({ scenario, times, summary, verdict }, null, 2));
+    writeFileSync(paths.summary, JSON.stringify({ scenario, times, summary, verdict }, null, 2));
     console.log(JSON.stringify({ scenario, times, summary }, null, 2));
     console.log(`scenarioValid('${scenario}') =>`, JSON.stringify(verdict));
     process.exitCode = verdict.valid ? 0 : 1;
