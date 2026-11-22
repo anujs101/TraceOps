@@ -84,6 +84,15 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       expect(await store.getReport(randomUUID())).toBeNull();
     });
 
+    it('finishInvestigation only finishes a running row: a stale worker cannot overwrite failed(worker_lost)', async () => {
+      const inv = await newInvestigation();
+      // what a reclaimer's failRunningForJob does to the stale run's row
+      await db.pool.query(`UPDATE investigations SET status = 'failed', error = 'worker_lost', finished_at = now() WHERE id = $1`, [inv.id]);
+      await store.reportSink(inv.id).save({ investigation_id: inv.id, report: firstLiveReport, validation: 'passed', violations: [], warnings: [], repair_attempted: false });
+      await store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 4, error: null });
+      expect(await store.getInvestigation(inv.id)).toMatchObject({ status: 'failed', error: 'worker_lost' });
+    });
+
     it('reports.attempts (v1.7): each round validator result is written, upserted and read back in round order', async () => {
       const inv = await newInvestigation();
       const v0 = { rule: 'V2', path: 'observations.0.values.0', message: 'value 31.5 not in ev_1' };

@@ -175,15 +175,17 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
       prometheusUrl: 'http://p.invalid', lokiUrl: 'http://l.invalid', now: () => new Date(INVESTIGATION_START), log: (_l, m) => staleLog.push(m),
     });
     const stale = new Worker({ pool: db.pool, handler: (job, signal) => { staleSignal = signal; return staleHandler(job, signal); }, heartbeatMs: 20, pollMs: 20, retryBaseMs: 1, log: quiet });
-    expect(await stale.runOnce()).toBe('done'); // resolves without writing; its completeJob no-ops
+    expect(await stale.runOnce()).toBe('done'); // resolves; its completeJob no-ops
     expect(staleSignal!.aborted).toBe(true);
     expect(reclaimed).toMatchObject({ id: jobId, attempts: 2 });
 
     const [staleInv] = await store.listInvestigations(inc.id);
-    expect(staleInv).toMatchObject({ status: 'running', finished_at: null, tool_calls: 0 }); // not finished by the stale run
+    // the stale run closes its own row (it cannot count on a reclaimer running a handler)
+    expect(staleInv).toMatchObject({ status: 'failed', error: 'worker_lost' });
+    expect(staleInv!.finished_at).not.toBeNull();
     expect(await store.listEvidence(staleInv!.id)).toEqual([]); // the tool result came back after the abort: not written
     expect(await store.getReport(staleInv!.id)).toBeNull();
-    const staleCalls = (await store.listLlmCalls(staleInv!.id)).length; // only turn 1, recorded before the abort
+    const staleCalls = (await store.listLlmCalls(staleInv!.id)).length; // the provider attempts that happened are all recorded
     expect(staleCalls).toBe(1);
 
     // the reclaimed attempt runs to completion; it closes the stale row first
@@ -201,6 +203,39 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
     expect((await store.listEvidence(freshInv.id)).map((e) => e.id)).toEqual(['ev_1', 'ev_2', 'ev_3']);
     expect(await store.listEvidence(staleInv!.id)).toEqual([]);
     expect((await store.listLlmCalls(staleInv!.id)).length).toBe(staleCalls);
+  });
+
+  it('a lease lost on the LAST attempt: the reclaimer marks the job dead without a handler, and the stale run still closes its own row', async () => {
+    const inc = await seedS1Incident();
+    const jobId = await seedJob(db.pool, inc.id);
+    await db.pool.query(`UPDATE investigation_jobs SET attempts = 1 WHERE id = $1`, [jobId]); // this claim is attempt 2 = max_attempts
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let reclaimResult: string | null = null;
+    let staleSignal: AbortSignal | null = null;
+    const reclaimer = new Worker({ pool: db.pool, handler: async () => { throw new Error('must not run'); }, heartbeatMs: 1000, pollMs: 20, retryBaseMs: 1, log: quiet });
+    const staleHandler = makeJobHandler({
+      store, investigate: makeInvestigate({ pacing: null, sleep: async () => {} }),
+      createTools: (ctx) => fixtureCreateTools().create(ctx).map((t) => ({ ...t, run: async (a: unknown, c: any) => {
+        if (!reclaimResult) {
+          await db.pool.query(`UPDATE investigation_jobs SET lease_until = now() - interval '1 second' WHERE id = $1`, [jobId]);
+          reclaimResult = await reclaimer.runOnce(); // attempts 3 > max 2 → dead, no handler
+          const t0 = Date.now();
+          while (!staleSignal?.aborted && Date.now() - t0 < 3000) await sleep(10);
+        }
+        return t.run(a, c);
+      } })),
+      makeProvider: (recorder) => new RecordingProvider(new ScriptedProvider([...TOOL_TURNS, { kind: 'structured', value: VALID_REPORT }]), recorder),
+      prometheusUrl: 'http://p.invalid', lokiUrl: 'http://l.invalid', now: () => new Date(INVESTIGATION_START), log: quiet,
+    });
+    const stale = new Worker({ pool: db.pool, handler: (job, signal) => { staleSignal = signal; return staleHandler(job, signal); }, heartbeatMs: 20, pollMs: 20, retryBaseMs: 1, log: quiet });
+    await stale.runOnce();
+    expect(reclaimResult).toBe('lease_exhausted');
+    expect(staleSignal!.aborted).toBe(true);
+    const invs = await store.listInvestigations(inc.id);
+    expect(invs).toHaveLength(1);
+    expect(invs[0]).toMatchObject({ status: 'failed', error: 'worker_lost' }); // never left running
+    const job = (await db.pool.query(`SELECT status FROM investigation_jobs WHERE id = $1`, [jobId])).rows[0];
+    expect(job.status).toBe('dead');
   });
 
   it('a cancel requested mid-run ends the investigation cancelled and the job done', async () => {

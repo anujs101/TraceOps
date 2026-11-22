@@ -14,7 +14,7 @@ Never read, cat or print `.env`. The app process gets its env only through `--en
    - Record `RUN_START` (UTC ISO) now.
 3. **Scenario** (background; about 10 min; it does baseline, fault deploy, load until alert + 3 min, then the drop):
    `npm run scenario -w apps/demo-service -- S1` (this builds demo-service first)
-   Wait for it to exit. It writes `apps/demo-service/runs/S1-summary.json`. That path is session A's tracked acceptance evidence (docs/known-gaps.md), so **copy it to the scratchpad now**, then restore A's file with `git checkout apps/demo-service/runs/S1-summary.json`.
+   Wait for it to exit. Its first log line names the run's own files: `run <stamp>: summary → runs/S1-<stamp>-summary.json, app log → runs/S1-<stamp>-app.log` (gitignored). **Use that path, or the newest `apps/demo-service/runs/S1-*-summary.json`**, and copy it to the scratchpad. Never read `runs/S1-summary.json`: that is session A's committed acceptance evidence from 2026-11-19, and the runner no longer writes it (session G).
 4. **Investigation result:** `npx tsx apps/traceops/scripts/s1-report.ts <RUN_START> 600`. It reads only the API and waits up to 10 min for a finished investigation.
 5. **Let the incident resolve normally** (Contracts v1.3: a healthy service evaluates both rules to ok). The app keeps running. Never edit the database.
    - Start a healthy instance in the background: `FAULT=none SERVICE_VERSION=1.0.0 npm start -w apps/demo-service > <scratchpad>/demo-recover.log 2>&1`. Wait for `curl -s localhost:8080/healthz`.

@@ -8,9 +8,13 @@
  *  - failed with a non-retryable LLM error (auth, bad_request, …) → resolve: retrying cannot help
  *  - failed otherwise (retryable LLM kinds after the investigator's own retries, DB/tool-layer
  *    errors) → throw: the worker requeues until max_attempts, then dead
- *  - lease lost (the worker aborted `signal`) → resolve and write NOTHING more: no evidence, report,
- *    llm_calls or finishInvestigation. The reclaimed attempt is the only writer; its
- *    failRunningForJob closes this run's row as failed('worker_lost').
+ *  - lease lost (the worker aborted `signal`) → resolve; no more evidence or report writes, and this
+ *    run closes its OWN row as failed('worker_lost') (only if still running). It cannot rely on the
+ *    reclaimer: on the last attempt the reclaiming worker marks the job dead without running a
+ *    handler, so nobody else would ever close the row. llm_calls rows are still written: those
+ *    provider attempts happened and were paid for (persistence.md §1).
+ *    Known window (docs/known-gaps.md): the abort is seen only at the next heartbeat, and a write
+ *    already in flight completes.
  * The LLM error kind is read with the investigator's parseOutcomeError (the inverse of the
  * describeError that wrote it), never by parsing the string here.
  */
@@ -77,6 +81,13 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
       return fn(...a);
     };
 
+    /** Lease lost: close this run's own row (no-op if the reclaimer already closed it). */
+    const closeLost = async (investigationId: string, toolCalls: number) => {
+      log('warn', 'lease lost: stopped; closing this run as failed(worker_lost)', { job: job.id, investigation: investigationId });
+      await d.store.finishInvestigation(investigationId, { status: 'failed', toolCalls, error: 'worker_lost' })
+        .catch((e) => log('error', 'could not close the lost run', { investigation: investigationId, error: e instanceof Error ? e.message : String(e) }));
+    };
+
     // A reclaimed job's previous attempt may still look `running`: its worker is gone.
     const closed = await d.store.failRunningForJob(job.id);
     if (closed > 0) log('warn', 'closed investigations of a lost worker', { job: job.id, closed });
@@ -85,7 +96,8 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
     if (!incident) throw new Error(`job ${job.id}: incident ${job.incident_id} not found`);
 
     if (lost()) { log('warn', 'lease lost before the investigation started', { job: job.id }); return; }
-    const recorder = new PgCallRecorder({ insertLlmCall: guarded('llm_calls row', (r) => d.store.insertLlmCall(r)) }, (m, f) => log('warn', `llm_calls ${m}`, f));
+    // not guarded: every provider attempt that happened gets its llm_calls row, lease or not
+    const recorder = new PgCallRecorder(d.store, (m, f) => log('warn', `llm_calls ${m}`, f));
     const provider = d.makeProvider(recorder);
     const inv = await d.store.createInvestigation({ incidentId: incident.id, jobId: job.id, trigger: jobTrigger(job.idempotency_key), model: provider.model });
     log('info', 'investigation started', { job: job.id, attempt: job.attempts, investigation: inv.id, incident: incident.id, provider: provider.name, model: provider.model });
@@ -110,16 +122,13 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
     } catch (e) {
       // investigate() is not expected to throw; if it does, close the row and let the worker retry.
       await recorder.flush();
-      if (lost()) { log('warn', 'lease lost; investigate threw, nothing written', { job: job.id, investigation: inv.id }); return; }
+      if (lost()) { await closeLost(inv.id, 0); return; }
       await d.store.finishInvestigation(inv.id, { status: 'failed', toolCalls: 0, error: 'handler_error' }).catch(() => undefined);
       throw e;
     }
 
     const { failures } = await recorder.flush();
-    if (lost()) {
-      log('warn', 'lease lost: stopped, investigation left for the reclaimed attempt to close', { job: job.id, investigation: inv.id, status: outcome.status });
-      return;
-    }
+    if (lost()) { await closeLost(inv.id, outcome.toolCalls); return; }
     if (failures > 0) log('warn', 'some llm_calls rows were not written', { investigation: inv.id, failures });
     await d.store.finishInvestigation(inv.id, { status: outcome.status, toolCalls: outcome.toolCalls, error: outcome.error });
     log('info', 'investigation finished', { investigation: inv.id, status: outcome.status, validation: outcome.report?.validation ?? null, tool_calls: outcome.toolCalls, error: outcome.error });

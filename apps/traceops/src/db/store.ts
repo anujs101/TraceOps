@@ -211,8 +211,10 @@ export class PgInvestigationStore implements InvestigationStore {
       const rep = await this.pool.query('SELECT 1 FROM reports WHERE investigation_id = $1', [id]);
       if (!rep.rowCount) throw new Error('completed investigation needs a reports row (persistence.md §3)');
     }
+    // Only a running row is finished (persistence.md §3: running → completed | failed | cancelled).
+    // A stale worker whose row was already closed as failed('worker_lost') cannot overwrite it.
     await this.pool.query(
-      'UPDATE investigations SET status = $2, finished_at = now(), tool_calls = $3, error = $4 WHERE id = $1',
+      `UPDATE investigations SET status = $2, finished_at = now(), tool_calls = $3, error = $4 WHERE id = $1 AND status = 'running'`,
       [id, f.status, f.toolCalls, f.error]);
   }
 
