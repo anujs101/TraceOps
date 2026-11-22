@@ -11,7 +11,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   query_metric: 'Query one named metric for the incident service over a window ("incident", "baseline" or {start,end} ISO 8601). Returns stats (min, max, avg, first, last, points), max_at and a downsampled series.',
   search_logs: 'Search the incident service logs over a window. Optional severity filter, optional literal substring match on message or exception_message, limit 1-50 (null = default).',
   log_patterns: 'Group the incident service log lines in a window into patterns with counts, first/last seen and service versions.',
-  log_volume: 'Count log lines per severity per minute over a window.',
+  log_volume: 'Count log lines per severity per step over a window (each point counts the lines of one step_s, given in the output).',
 };
 
 export function buildSystemPrompt(incident: Incident, investigationStart: string): string {
