@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Groq from 'groq-sdk';
-import { ISO_UTC_MS, Incident, LlmCall } from '@traceops/contracts';
+import { ISO_UTC_MS, Incident, LlmCall, ReportApi } from '@traceops/contracts';
 import { migrate } from '../../src/db/migrate.ts';
 import { PgInvestigationStore } from '../../src/db/store.ts';
 import { MemoryRecorder, RecordingProvider, toLlmCallRow } from '../../src/llm/index.ts';
@@ -132,6 +132,58 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       expect(await store.getInvestigation(done.id)).toMatchObject({ status: 'cancelled', error: null });
       expect(await store.getInvestigation(other.id)).toMatchObject({ status: 'running' });
       expect(await store.failRunningForJob(jobA)).toBe(0); // idempotent: first attempt of a job is a no-op
+    });
+  });
+
+  describe('listIncidentSummaries (v1.7, one query)', () => {
+    const report = (validation: 'passed' | 'failed', rep: unknown = firstLiveReport) =>
+      ({ report: rep, validation, violations: [], warnings: [], repair_attempted: validation === 'passed' });
+
+    it('newest incident first; latest investigation + its report + a count; top_hypothesis from ReportApi', async () => {
+      await db.pool.query('TRUNCATE incidents CASCADE');
+      const parsed = ReportApi.safeParse(firstLiveReport);
+      expect(parsed.success).toBe(true); // the fixture is a real model report
+      const older = await seedIncident(db.pool, { startedAt: '2026-11-16T10:00:00.000Z' });
+      const newer = await seedIncident(db.pool, { startedAt: '2026-11-16T12:00:00.000Z' });
+      const empty = await seedIncident(db.pool, { startedAt: '2026-11-16T11:00:00.000Z' });
+      const a = await store.createInvestigation({ incidentId: newer, jobId: null, trigger: 'auto', model: 'm', startedAt: '2026-11-16T12:01:00.000Z' });
+      await store.reportSink(a.id).save({ investigation_id: a.id, ...report('failed') });
+      await store.finishInvestigation(a.id, { status: 'completed', toolCalls: 3, error: null });
+      const b = await store.createInvestigation({ incidentId: newer, jobId: null, trigger: 'manual', model: 'm', startedAt: '2026-11-16T12:05:00.000Z' });
+      await store.reportSink(b.id).save({ investigation_id: b.id, ...report('passed') });
+      await store.finishInvestigation(b.id, { status: 'completed', toolCalls: 4, error: null });
+      const c = await store.createInvestigation({ incidentId: older, jobId: null, trigger: 'auto', model: 'm', startedAt: '2026-11-16T10:01:00.000Z' });
+
+      const spy = vi.spyOn(db.pool, 'query');
+      const list = await store.listIncidentSummaries();
+      expect(spy).toHaveBeenCalledTimes(1); // one query, not N+1
+      spy.mockRestore();
+
+      expect(list.map((x) => x.incident.id)).toEqual([newer, empty, older]);
+      for (const x of list) expect(Incident.safeParse(x.incident).success).toBe(true);
+      expect(list[0]).toEqual({
+        incident: await store.getIncident(newer), latest: await store.getInvestigation(b.id),
+        latest_report: { validation: 'passed', repair_attempted: true, top_hypothesis: parsed.data!.hypotheses[0] ?? null },
+        investigation_count: 2,
+      });
+      expect(list[1]).toEqual({ incident: await store.getIncident(empty), latest: null, latest_report: null, investigation_count: 0 });
+      // the latest investigation is still running: no report shown
+      expect(list[2]).toMatchObject({ latest: { id: c.id, status: 'running' }, latest_report: null, investigation_count: 1 });
+    });
+
+    it('a stored report that does not parse as ReportApi gives top_hypothesis null, never an error', async () => {
+      await db.pool.query('TRUNCATE incidents CASCADE');
+      const id = await seedIncident(db.pool);
+      const inv = await store.createInvestigation({ incidentId: id, jobId: null, trigger: 'auto', model: 'm' });
+      await store.reportSink(inv.id).save({ investigation_id: inv.id, ...report('failed', { status: 'nonsense' }) });
+      await store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 0, error: null });
+      const [x] = await store.listIncidentSummaries();
+      expect(x!.latest_report).toEqual({ validation: 'failed', repair_attempted: false, top_hypothesis: null });
+    });
+
+    it('an empty database gives an empty list', async () => {
+      await db.pool.query('TRUNCATE incidents CASCADE');
+      expect(await store.listIncidentSummaries()).toEqual([]);
     });
   });
 

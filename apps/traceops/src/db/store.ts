@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { Evidence, Incident, LlmCall, toIsoUtcMs, type ValidationResult } from '@traceops/contracts';
+import { Evidence, Incident, LlmCall, ReportApi, toIsoUtcMs, type ValidationResult } from '@traceops/contracts';
 import type { EvidenceSink, IncidentSummary, InvestigationRow, InvestigationStore } from '../seams.ts';
 import type { ReportRow } from '../report/generate.ts';
 import type { LlmCallRecord } from '../llm/recorder.ts';
@@ -71,9 +71,44 @@ export class PgInvestigationStore implements InvestigationStore {
     return r.rows.map(mapIncident);
   }
 
-  /** v1.7 seam. Stub until session G (docs/specs/G-core.md §5.5) writes the one-query version. */
+  /**
+   * v1.7 seam, one query: each incident (same order as listIncidents) with its newest investigation,
+   * that investigation's report and the investigation count. `latest_report` is null while the
+   * newest investigation runs or has no report; `top_hypothesis` is null when the report does not
+   * parse as ReportApi.
+   */
   async listIncidentSummaries(): Promise<IncidentSummary[]> {
-    throw new Error('listIncidentSummaries: not implemented yet (session G, contracts v1.7)');
+    const r = await this.pool.query(
+      `SELECT i.*,
+              inv.id AS inv_id, inv.incident_id AS inv_incident_id, inv.job_id AS inv_job_id, inv.status AS inv_status,
+              inv."trigger" AS inv_trigger, inv.model AS inv_model, inv.started_at AS inv_started_at,
+              inv.finished_at AS inv_finished_at, inv.tool_calls AS inv_tool_calls,
+              inv.cancel_requested AS inv_cancel_requested, inv.error AS inv_error,
+              r.investigation_id AS rep_id, r.report AS rep_report, r.validation AS rep_validation,
+              r.repair_attempted AS rep_repair_attempted,
+              cnt.n AS investigation_count
+         FROM incidents i
+         LEFT JOIN LATERAL (SELECT * FROM investigations v WHERE v.incident_id = i.id
+                            ORDER BY v.started_at DESC, v.id DESC LIMIT 1) inv ON true
+         LEFT JOIN reports r ON r.investigation_id = inv.id
+         CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM investigations v WHERE v.incident_id = i.id) cnt
+        ORDER BY i.detected_at DESC, i.id`);
+    return r.rows.map((x): IncidentSummary => {
+      const latest = x.inv_id ? mapInvestigation({
+        id: x.inv_id, incident_id: x.inv_incident_id, job_id: x.inv_job_id, status: x.inv_status, trigger: x.inv_trigger,
+        model: x.inv_model, started_at: x.inv_started_at, finished_at: x.inv_finished_at, tool_calls: x.inv_tool_calls,
+        cancel_requested: x.inv_cancel_requested, error: x.inv_error,
+      }) : null;
+      let latest_report: IncidentSummary['latest_report'] = null;
+      if (latest && latest.status !== 'running' && x.rep_id) {
+        const parsed = ReportApi.safeParse(x.rep_report);
+        latest_report = {
+          validation: x.rep_validation, repair_attempted: x.rep_repair_attempted,
+          top_hypothesis: parsed.success ? (parsed.data.hypotheses[0] ?? null) : null,
+        };
+      }
+      return { incident: mapIncident(x), latest, latest_report, investigation_count: x.investigation_count };
+    });
   }
 
   async getIncident(id: string): Promise<Incident | null> {
