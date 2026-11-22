@@ -1,5 +1,6 @@
 # Proposal: wire the DeepSeek adapter into the provider selector
 
+**v1.7:** bundled into contracts v1.7 (the environment.md §6 amendment). See `contracts-v1.7.md`.
 **From:** session E (`session/E-deepseek`) · **Status:** APPLIED by the main session at merge (selector + test). `sk-` redaction already in shared `redactSecrets` (b014d84); the env §6 amendment needs a `contracts/*` change (not done).
 
 ## Problem

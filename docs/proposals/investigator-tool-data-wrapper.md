@@ -1,5 +1,6 @@
 # Proposal: `<tool_data>` wrapper attribute (`call_id` vs `evidence_id`)
 
+**v1.7:** bundled into contracts v1.7 (option (a), docs only). See `contracts-v1.7.md`.
 **From:** session D (investigator) · **Severity:** cosmetic, **not blocking** · 2026-11-19
 
 ## Problem

@@ -1,5 +1,6 @@
 # Proposal: V3 must check `{key}` placeholders in timeline events
 
+**v1.7:** bundled into contracts v1.7 (the looser rule (any observation value binds), validator enforced in the same commit). See `contracts-v1.7.md`.
 **Status:** PROPOSED (branch `session/F-ui`). Not applied: the validator belongs to the LLM/report layer, and the binding rule is a contract question (`evidence-and-report.md` §3/§4).
 **Found by:** the UI redesign, while rendering the recorded live run.
 

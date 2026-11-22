@@ -15,6 +15,9 @@ Enforced by `.claude/hooks/guard-paths.sh` on every Edit/Write. The hook parses 
 | `session/D-investigator` | D: investigator, API | `apps/traceops/src/investigator/` `apps/traceops/src/api/` `apps/traceops/test/investigator/` `apps/traceops/test/api/` `apps/traceops/package.json` |
 | `session/E-deepseek` | E: DeepSeek adapter | `apps/traceops/src/llm/deepseek/` `apps/traceops/test/llm/deepseek/` `apps/traceops/package.json` |
 | `session/F-ui` | F: web UI | `apps/web/` |
+| `session/G-core` | G: detector, queue, db, app wiring (close-out, Opus) | `apps/traceops/src/detector/` `apps/traceops/src/queue/` `apps/traceops/src/db/` `apps/traceops/src/app/` `apps/traceops/test/detector/` `apps/traceops/test/queue/` `apps/traceops/test/db/` `apps/traceops/test/app/` `apps/demo-service/scripts/run-scenario.ts` `apps/traceops/package.json` |
+| `session/H-tools-report` | H: tools, report generation, prompt (close-out, Sonnet) | `apps/traceops/src/tools/` `apps/traceops/src/report/` `apps/traceops/src/investigator/prompt.ts` `apps/traceops/test/tools/` `apps/traceops/test/report/` `apps/traceops/test/investigator/` `apps/traceops/package.json` |
+| `session/I-ui-api` | I: read API + web UI (close-out, Sonnet) | `apps/traceops/src/api/` `apps/traceops/test/api/` `apps/web/` |
 
 **Every session branch** may also write `docs/proposals/`, `docs/build-log/` and `docs/handoff/`.
 
@@ -22,7 +25,10 @@ Enforced by `.claude/hooks/guard-paths.sh` on every Edit/Write. The hook parses 
 
 ## Shared files
 - `apps/traceops/package.json`: B, C, D and E may **add** dependencies only. Expect a trivial merge; the root `package-lock.json` is regenerated with `npm install` at merge time, never hand-merged.
-- Root `package.json`, `CLAUDE.md`, `.claude/`, `docs/specs/`, `docs/OWNERSHIP.md`: main session only.
+- Root `package.json`, `README.md`, `.github/`, `CLAUDE.md`, `.claude/`, `docs/specs/`, `docs/OWNERSHIP.md`: main session only. README and CI come after I merges.
 
 ## Merge order (Wave 2)
 C → B → A → D → E. Run `contract-guardian` and `/code-review` on each branch before merging it.
+
+## Merge order (close-out, v1.7)
+Contracts v1.7 → G → H → I, then README + CI on main. G, H and I branch from main after v1.7. Specs: `docs/specs/G-core.md`, `H-tools-report.md`, `I-ui-api.md`.

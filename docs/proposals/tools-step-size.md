@@ -1,5 +1,6 @@
 # Proposal: `log_volume` range selector must follow the step
 
+**v1.7:** bundled into contracts v1.7 (proposed change (`[${step}s]`)). See `contracts-v1.7.md`.
 **Status:** PROPOSED (branch `session/B-tools`). Not applied: needs a `contracts/*` branch and the `contract-change` skill.
 **Found by:** `/code-review` (fresh context) and contract-guardian, independently.
 
