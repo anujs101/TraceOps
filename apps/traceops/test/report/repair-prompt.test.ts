@@ -171,3 +171,10 @@ describe('repair prompt: actionable unbound quantities (live S2 run 2, 2026-11-1
     expect(explainViolation(sum, r, s2Run2Evidence)).toContain('the summary must contain no numbers at all');
   });
 });
+
+describe('V0 summary length (v1.7)', () => {
+  it('the V0 rule points at the length in the violation message instead of a fixed number', () => {
+    expect(RULES.V0).toMatch(/summary.*length (given|stated) in the violation message/);
+    expect(RULES.V0).not.toMatch(/≤ 600/);
+  });
+});

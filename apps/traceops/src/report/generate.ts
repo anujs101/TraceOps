@@ -8,7 +8,19 @@ import { repairPrompt } from './repair-prompt.ts';
 /** Contracts v1: exactly one repair round. Not configurable on purpose. */
 export const MAX_REPAIR_ROUNDS = 1;
 
-export type ReportAttempt = { round: number; output: unknown; validation: ValidationResult };
+/** In-memory result of one report round, including the model output (never persisted as such). */
+export type ReportRound = { round: number; output: unknown; validation: ValidationResult };
+
+/**
+ * persistence.md §1 (v1.7): one entry of `reports.attempts`. Validator output only:
+ * it never holds report text, so an earlier attempt's report is not stored twice.
+ */
+export type ReportAttempt = {
+  round: number;
+  validation: 'passed' | 'failed';
+  violations: ValidationResult['violations'];
+  warnings: ValidationResult['warnings'];
+};
 
 /** Shape of a `reports` row (persistence.md §1). */
 export type ReportRow = {
@@ -18,11 +30,13 @@ export type ReportRow = {
   violations: ValidationResult['violations'];
   warnings: ValidationResult['warnings'];
   repair_attempted: boolean;
+  /** Validator result of every round, in round order (v1.7). Optional in the type only so older row literals still compile. */
+  attempts?: ReportAttempt[];
 };
 
 export interface ReportSink { save(row: ReportRow): Promise<void> }
 
-export type ReportOutcome = { row: ReportRow; attempts: ReportAttempt[] };
+export type ReportOutcome = { row: ReportRow; attempts: ReportRound[] };
 
 /**
  * Stage B with validation: generate → validate (V0–V8) → at most one repair
@@ -36,7 +50,7 @@ export async function generateValidatedReport(
   evidence: Evidence[],
   opts: { investigationId: string; sink: ReportSink; maxOutputTokens: number; firstTurn?: number; call?: <T>(fn: () => Promise<T>) => Promise<T> },
 ): Promise<ReportOutcome> {
-  const attempts: ReportAttempt[] = [];
+  const attempts: ReportRound[] = [];
   let convo = [...messages];
 
   for (let round = 0; round <= MAX_REPAIR_ROUNDS; round++) {
@@ -61,6 +75,12 @@ export async function generateValidatedReport(
     violations: last.validation.violations,
     warnings: last.validation.warnings,
     repair_attempted: attempts.length > 1,
+    attempts: attempts.map((a): ReportAttempt => ({
+      round: a.round,
+      validation: a.validation.passed ? 'passed' : 'failed',
+      violations: a.validation.violations,
+      warnings: a.validation.warnings,
+    })),
   };
   await opts.sink.save(row);
   return { row, attempts };

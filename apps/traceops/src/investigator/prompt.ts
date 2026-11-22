@@ -11,7 +11,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   query_metric: 'Query one named metric for the incident service over a window ("incident", "baseline" or {start,end} ISO 8601). Returns stats (min, max, avg, first, last, points), max_at and a downsampled series.',
   search_logs: 'Search the incident service logs over a window. Optional severity filter, optional literal substring match on message or exception_message, limit 1-50 (null = default).',
   log_patterns: 'Group the incident service log lines in a window into patterns with counts, first/last seen and service versions.',
-  log_volume: 'Count log lines per severity per minute over a window.',
+  log_volume: 'Count log lines per severity per step over a window (each point counts the lines of one step_s, given in the output).',
 };
 
 export function buildSystemPrompt(incident: Incident, investigationStart: string): string {
@@ -113,7 +113,7 @@ export function buildReportSystemPrompt(incident: Incident, investigationStart: 
     HYPOTHESIS_RULES,
     EVIDENCE_STATUS_RULE,
     QUANTITY_RULES,
-    'Every value key is unique across the report and appears in its own statement. The summary contains no numbers.',
+    'Every value key is unique across the report and appears in its own statement. The summary contains no numbers and is at most about 450 characters (the hard limit is 600; stay well under it).',
     HYPOTHESIS_PLACEHOLDER_RULE,
     'Use "high" confidence only if the supporting observations cite both a prometheus and a loki evidence row.',
     `Ids: obs_1, obs_2, ... and hyp_1, hyp_2, ... Timeline "at": ISO 8601 UTC with milliseconds (e.g. ${w.incident.start}), inside a window you queried; every event cites evidence.`,

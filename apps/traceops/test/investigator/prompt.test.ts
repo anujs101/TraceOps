@@ -109,3 +109,19 @@ describe('user and report messages', () => {
     expect(m).not.toContain('Investigate.');
   });
 });
+
+describe('report summary budget (v1.7)', () => {
+  const rp = buildReportSystemPrompt(S1_INCIDENT, INVESTIGATION_START);
+  it('asks for a summary of at most about 450 characters and states the 600 hard limit', () => {
+    expect(rp).toMatch(/summary[^.]*at most about 450 characters/);
+    expect(rp).toMatch(/hard limit[^.]*600/);
+  });
+});
+
+describe('log_volume unit in the system prompt (v1.7, tools.md §6)', () => {
+  it('says lines per step_s, not per minute', () => {
+    const sp = buildSystemPrompt(S1_INCIDENT, INVESTIGATION_START);
+    expect(sp).not.toMatch(/log_volume[^\n]*per minute/);
+    expect(sp).toMatch(/log_volume[^\n]*step_s/);
+  });
+});

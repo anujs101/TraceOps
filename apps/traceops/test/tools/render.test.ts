@@ -48,7 +48,7 @@ describe('PromQL', () => {
   it.each(['Demo', 'a b', 'x"y', 'a{b}', '', 'a;b', 'demo_service'])('rejects service name %j', (svc) => {
     expect(() => renderMetricQuery('latency_p95', svc)).toThrow('invalid service name');
     expect(() => renderLogQuery(svc)).toThrow('invalid service name');
-    expect(() => renderVolumeQuery(svc)).toThrow('invalid service name');
+    expect(() => renderVolumeQuery(svc, 60)).toThrow('invalid service name');
   });
 });
 
@@ -79,6 +79,9 @@ describe('LogQL', () => {
     expect(renderLogQuery(svc, { severity: null, match: { field: 'message', contains: 'a\nb' } })).toContain('"a\\nb"');
   });
   it('volume query', () => {
-    expect(renderVolumeQuery(svc)).toBe('sum by (severity_text) (count_over_time({service_name="demo-service"}[1m]))');
+    expect(renderVolumeQuery(svc, 60)).toBe('sum by (severity_text) (count_over_time({service_name="demo-service"}[60s]))');
+  });
+  it('volume range selector equals the step (60-min window → [120s])', () => {
+    expect(renderVolumeQuery(svc, 120)).toBe('sum by (severity_text) (count_over_time({service_name="demo-service"}[120s]))');
   });
 });

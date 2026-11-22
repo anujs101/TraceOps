@@ -14,7 +14,7 @@ export type BackendDeps = {
 
 /**
  * kind tells the caller what went wrong without exposing URLs or queries:
- *  network  fetch rejected (after one retry), timeout  per-attempt timeout (after one retry),
+ *  network  fetch rejected (after one retry), timeout  per-attempt timeout (not retried),
  *  aborted  the caller's signal fired (never retried), http  non-JSON or unexpected HTTP body,
  *  backend  Prometheus/Loki answered with its own error, parse  2xx body did not match the schema.
  */
@@ -26,8 +26,8 @@ export const fail = <K extends BackendErrorKind>(kind: K, message: string): { ok
 type Raw = { ok: true; status: number; body: unknown } | { ok: false; kind: 'network' | 'timeout' | 'aborted'; message: string };
 
 /**
- * GET a URL and parse the body as JSON. One retry, only when the request itself
- * failed (fetch rejected or timed out). Any HTTP response, including 4xx/5xx, is
+ * GET a URL and parse the body as JSON. One retry, only on a network error
+ * (fetch rejected); a timeout is not retried. Any HTTP response, including 4xx/5xx, is
  * returned as-is: Prometheus reports query errors as a JSON body on HTTP 400.
  */
 export async function getJson(url: URL, headers: Record<string, string>, deps: BackendDeps): Promise<Raw> {
@@ -52,9 +52,9 @@ export async function getJson(url: URL, headers: Record<string, string>, deps: B
       }
     } catch (e) {
       if (deps.signal?.aborted) return { ok: false, kind: 'aborted', message: 'aborted' };
-      last = timeout.aborted
-        ? { ok: false, kind: 'timeout', message: `timed out after ${Math.round(attemptMs)} ms` }
-        : { ok: false, kind: 'network', message: e instanceof Error ? e.message.slice(0, 120) : 'request failed' };
+      // tools.md §1: the single retry is for network errors only. A timeout already spent its budget.
+      if (timeout.aborted) return { ok: false, kind: 'timeout', message: `timed out after ${Math.round(attemptMs)} ms` };
+      last = { ok: false, kind: 'network', message: e instanceof Error ? e.message.slice(0, 120) : 'request failed' };
     }
   }
   return last;

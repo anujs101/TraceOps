@@ -73,7 +73,8 @@ export function renderLogQuery(service: string, f: LogFilter = { severity: null,
 }
 
 /** tools.md §6. */
-export function renderVolumeQuery(service: string): string {
+/** v1.7 (tools.md §6): the range selector equals the step, so every point counts every line in its interval. */
+export function renderVolumeQuery(service: string, stepS: number): string {
   assertService(service);
-  return `sum by (severity_text) (count_over_time({service_name="${service}"}[1m]))`;
+  return `sum by (severity_text) (count_over_time({service_name="${service}"}[${stepS}s]))`;
 }
