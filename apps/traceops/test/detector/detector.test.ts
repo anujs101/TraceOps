@@ -286,6 +286,17 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       expect(list[0]!.trigger).toHaveLength(2);
     });
 
+    it('restart severity: a merged trigger that covers every rule makes the incident critical (known-gaps, detection.md §5)', async () => {
+      // before the restart only latency fired: warning, latency-only trigger
+      const id = await seedIncident(db.pool, { service: 'demo-service', group: 'http-slo', severity: 'warning' });
+      const prom = new FixtureProm(); const d = make(prom);
+      await d.seedFromOpenIncidents();
+      await drive(d, prom, [['ok', 'breach'], ['ok', 'breach']]); // after the restart only the error ratio fires
+      const inc = (await store.getIncident(id))!;
+      expect(inc.trigger.map((t) => t.rule_id).sort()).toEqual(['http-error-ratio', 'http-latency-p95']);
+      expect(inc.severity).toBe('critical'); // every rule in the group has fired
+    });
+
     it('without seeding, a fresh detector that re-fires still cannot create a duplicate', async () => {
       const id = await seedIncident(db.pool, { service: 'demo-service', group: 'http-slo' });
       const prom = new FixtureProm(); const d = make(prom);

@@ -10,7 +10,8 @@ export type Severity = Incident['severity'];
 export type OpenRequest = {
   service: string;
   group: string;
-  severity: Severity;
+  /** every rule id of the group: severity is computed from the trigger written against these (detection.md §5) */
+  ruleIds: string[];
   /** first breaching evaluation (earliest `since` among firing rules) */
   startedAt: string;
   /** the evaluation at which fire_after was reached */
@@ -26,6 +27,12 @@ export type EnqueueFn = (q: Queryable, incidentId: string, key: string) => Promi
 /** detection.md §4: fingerprint = sha256(service + ":" + group). */
 export const fingerprintOf = (service: string, group: string): string =>
   createHash('sha256').update(`${service}:${group}`).digest('hex');
+
+/** detection.md §5: critical iff the trigger covers every rule in the group. */
+export function severityOf(trigger: TriggerEntry[], ruleIds: string[]): Severity {
+  const fired = new Set(trigger.map((t) => t.rule_id));
+  return ruleIds.every((id) => fired.has(id)) ? 'critical' : 'warning';
+}
 
 /** Existing entries keep their order; an entry for the same rule_id is replaced in place; new rules are appended. */
 export function mergeTrigger(existing: TriggerEntry[], incoming: TriggerEntry[]): TriggerEntry[] {
@@ -51,11 +58,12 @@ export class IncidentManager {
     const trigger = JSON.stringify(req.trigger);
     return withTransaction(this.pool, async (c) => {
       // The open row is locked: merge into what it has (detection.md §4) instead of overwriting it.
-      // Trigger entries merge by rule_id (the new observation wins); severity never downgrades while open.
+      // Trigger entries merge by rule_id (the new observation wins). Severity comes from the merged
+      // trigger, not from this process's episode, so it is right after a restart; it never downgrades while open.
       const update = async (id: string): Promise<OpenResult> => {
         const cur = (await c.query('SELECT "trigger", severity FROM incidents WHERE id = $1', [id])).rows[0];
         const merged = mergeTrigger(cur.trigger as TriggerEntry[], req.trigger);
-        const severity: Severity = cur.severity === 'critical' || req.severity === 'critical' ? 'critical' : 'warning';
+        const severity: Severity = cur.severity === 'critical' ? 'critical' : severityOf(merged, req.ruleIds);
         await c.query('UPDATE incidents SET "trigger" = $2::jsonb, severity = $3 WHERE id = $1', [id, JSON.stringify(merged), severity]);
         return { action: 'updated', incidentId: id, jobId: null };
       };
@@ -74,7 +82,7 @@ export class IncidentManager {
           `UPDATE incidents SET status = 'open', resolved_at = NULL, reopen_count = reopen_count + 1,
              started_at = $4, detected_at = $5, "trigger" = $2::jsonb, severity = $3
            WHERE id = $1 RETURNING reopen_count`,
-          [id, trigger, req.severity, req.startedAt, req.detectedAt]);
+          [id, trigger, severityOf(req.trigger, req.ruleIds), req.startedAt, req.detectedAt]);
         const jobId = await this.enqueue(c, id, reopenJobKey(id, upd.rows[0].reopen_count));
         return { action: 'reopened', incidentId: id, jobId };
       }
@@ -84,7 +92,7 @@ export class IncidentManager {
         `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, first_started_at, started_at, detected_at, resolved_at, reopen_count, "trigger")
          VALUES ($1,$2,$3,$4,'open',$5,$6,$6,$7,NULL,0,$8::jsonb)
          ON CONFLICT (fingerprint) WHERE status = 'open' DO NOTHING RETURNING id`,
-        [id, fp, req.service, req.group, req.severity, req.startedAt, req.detectedAt, trigger]);
+        [id, fp, req.service, req.group, severityOf(req.trigger, req.ruleIds), req.startedAt, req.detectedAt, trigger]);
       if (!ins.rows[0]) { // lost a race with another detector
         const won = await c.query(`SELECT id FROM incidents WHERE fingerprint = $1 AND status = 'open' FOR UPDATE`, [fp]);
         return update(won.rows[0].id);
