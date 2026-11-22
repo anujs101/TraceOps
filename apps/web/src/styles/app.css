@@ -247,6 +247,8 @@ td.r .stack { align-items: flex-end; }
 }
 .banner-head { font-size: var(--t-sm); color: var(--text); }
 .banner-head strong { color: var(--fault); font-size: var(--t-lg); margin-right: 6px; }
+.repair-fixed { font-size: var(--t-sm); color: var(--text-2); margin: 6px 0; }
+.repair-fixed b { font-weight: 600; }
 .violations { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; font-size: var(--t-sm); }
 .violations li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .violations b { color: var(--fault); font-family: var(--mono); font-size: 12px; }

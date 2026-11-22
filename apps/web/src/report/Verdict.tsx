@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
 import type { Report } from '@traceops/contracts';
-import type { Incident, InvestigationRow, ReportRow } from '../api.ts';
+import type { Incident, InvestigationRow, ReportRowView } from '../api.ts';
 import { evidenceLabel, markIndex, seriesOf, unitFor } from '../lib/evidence.ts';
 import { between } from '../lib/format.ts';
 import { CATEGORY, Confidence } from '../ui/Badge.tsx';
@@ -39,7 +39,7 @@ export function timeToReport(incident: Incident | null, inv: InvestigationRow): 
   return inv.finished_at ? between(incident?.detected_at, inv.finished_at) : null;
 }
 
-export function Verdict({ r, row, incident, inv }: { r: Report; row: ReportRow; incident: Incident | null; inv: InvestigationRow }) {
+export function Verdict({ r, row, incident, inv }: { r: Report; row: ReportRowView; incident: Incident | null; inv: InvestigationRow }) {
   const top = r.hypotheses[0];
   const keys = keyNumbers(r);
   const [more, setMore] = useState(false);

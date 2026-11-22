@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReportApi, type Report } from '@traceops/contracts';
-import type { Api, Evidence, Incident, InvestigationRow, LlmCall, ReportRow } from '../api.ts';
+import type { Api, Evidence, Incident, InvestigationRow, LlmCall, ReportRow, ReportRowView } from '../api.ts';
 import { clock, elapsed } from '../lib/format.ts';
 import { useLoad, useNow } from '../lib/useLoad.ts';
 import { EvidenceDrawer } from '../report/EvidenceDrawer.tsx';
@@ -17,7 +17,7 @@ import { TopBar } from '../ui/Shell.tsx';
 import { ApiProblem, NotFound, Skeleton } from '../ui/States.tsx';
 import { TimeRuler } from '../ui/TimeRuler.tsx';
 
-type Data = { inv: InvestigationRow; incident: Incident | null; evidence: Evidence[]; report: ReportRow | null; calls: LlmCall[] };
+type Data = { inv: InvestigationRow; incident: Incident | null; evidence: Evidence[]; report: ReportRowView | null; calls: LlmCall[] };
 
 /** Prose labels that match the cards: hypotheses by rank, observations by position (Sections.tsx). */
 function reportRefs(r: Report): Map<string, string> {
