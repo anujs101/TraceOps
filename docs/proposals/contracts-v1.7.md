@@ -1,6 +1,6 @@
 # Proposal: contracts v1.7, the post-submission close-out bundle
 
-**From:** main session · 2026-11-22 · **Status:** ACCEPTED by the user 2026-11-22 (plan approved with changes: item 9 kept; `incidents.first_started_at` added). Applied on `contracts/v1.7-closeout`.
+**From:** main session · 2026-11-22 · **Status:** ACCEPTED by the user 2026-11-22 (plan approved with changes: item 9 kept; `incidents.first_started_at` added). **APPLIED in `b3436b2`** on `contracts/v1.7-closeout`, merged to main in `d3e71d5`. Re-validation: `docs/runs/EVAL.md` → "Re-validated under v1.7".
 
 All open gaps that need a frozen file go into one bundle, applied as one commit, so the close-out sessions G, H and I all branch from a single contract version.
 

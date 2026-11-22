@@ -1,6 +1,6 @@
 # Proposal: version strings followed by `).` are flagged as bare numbers
 
-**From:** main session (post-submission close-out) · 2026-11-22 · **Status:** bundled into contracts v1.7 (see `contracts-v1.7.md`)
+**From:** main session (post-submission close-out) · 2026-11-22 · **Status:** APPLIED in `b3436b2` (contracts v1.7, merged `d3e71d5`)
 **Touches:** `packages/contracts/src/quantities.ts` (`classifyToken`) and `packages/contracts/test/quantities.test.ts`. Frozen.
 
 ## Problem

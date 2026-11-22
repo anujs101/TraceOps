@@ -1,6 +1,6 @@
 # Proposal: store each report attempt's validation result (first attempt + repair)
 
-**v1.7:** bundled into contracts v1.7 (as proposed). See `contracts-v1.7.md`.
+**v1.7: APPLIED in `b3436b2`** (merged `d3e71d5`; as proposed). See `contracts-v1.7.md`.
 **From:** main session (Wave 2) · **Severity:** observability, not correctness · 2026-11-19 · **Status:** OPEN, needs a `contracts/*` change
 
 ## Problem

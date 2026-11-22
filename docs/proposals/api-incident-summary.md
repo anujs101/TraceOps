@@ -1,6 +1,6 @@
 # Proposal: an incident-summary read (seam + `GET /api/incidents/summary`)
 
-**From:** main session (post-submission close-out) · 2026-11-22 · **Status:** bundled into contracts v1.7 (see `contracts-v1.7.md`)
+**From:** main session (post-submission close-out) · 2026-11-22 · **Status:** APPLIED in `b3436b2` (contracts v1.7, merged `d3e71d5`)
 **Touches:** `apps/traceops/src/seams.ts` (`InvestigationStore`). Frozen.
 
 ## Problem

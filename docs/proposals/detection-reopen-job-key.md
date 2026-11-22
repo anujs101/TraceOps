@@ -1,6 +1,6 @@
 # Proposal: a reopened incident never gets investigated
 
-**v1.7:** bundled into contracts v1.7 (options A + B, plus `incidents.first_started_at`). See `contracts-v1.7.md`.
+**v1.7: APPLIED in `b3436b2`** (merged `d3e71d5`; options A + B, plus `incidents.first_started_at`). See `contracts-v1.7.md`.
 **Status:** proposal only, nothing implemented. Raised by session C (`session/C-detector`) while building the detector.
 **Touches:** `docs/contracts/detection.md` §4 and §6, `docs/contracts/persistence.md` §2 (idempotency keys). All frozen.
 

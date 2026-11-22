@@ -1,6 +1,6 @@
 # Proposal: keep the 600-char summary limit, but tell the model about it
 
-**From:** main session (post-submission close-out) · 2026-11-22 · **Status:** bundled into contracts v1.7 (see `contracts-v1.7.md`)
+**From:** main session (post-submission close-out) · 2026-11-22 · **Status:** APPLIED in `b3436b2` (contracts v1.7, merged `d3e71d5`)
 **Touches:** `packages/contracts/src/report.ts` (V0 message, `ReportApi.summary` description), `docs/contracts/evidence-and-report.md` §2. Frozen.
 
 ## Problem

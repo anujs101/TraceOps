@@ -36,3 +36,43 @@ Grades come from `gradeRun` (`packages/contracts/src/grading.ts`). An invalid ru
   - Every run had at least one log call refused by the global budget.
 - **S2 onsets.** In runs 1 and 2, pool, pending, event-loop delay and utilisation all started at the same 5 s step. The run graded correct-if-validated (`…191005Z`) is the only one where `eventloop_utilization` started one step (5 s) earlier than everything else, and the model queried it.
 - **Validator false positive.** In S1 run 3, the text "(version 1.0.1)." yields the token `1.0.1)`, which is counted as an unbound quantity (`packages/contracts/src/quantities.ts`: `)` is stripped before the trailing `.`). Without it the report would still have failed on 21 other bare numbers.
+
+## Re-validated under v1.7 (2026-11-22)
+On main `d3e71d5` (contracts v1.7, `b3436b2`), every stored `docs/runs/*/report.json` (17 runs) was re-run through `validateReport` with its stored `evidence.json`, and graded with `gradeRun`. This was read-only: no LLM, and no stored report, evidence or summary was edited. The two S2 dirs without a report (`s2-20261119T132445Z`, `…134241Z`, invalid scenario runs) are skipped. All 17 runs are scenario-valid. Apart from the v1.7 changes, the current validator reproduces every stored verdict and violation exactly.
+
+**Two runs stored as `passed` now fail, both because of item 9 (V3 timeline placeholders):**
+- **`s1-20261119T104115Z` flips from passed to failed.** This is the run shown as "Validated" in the submitted video. Its timeline cites `{pool_used_early}` and `{pool_used_mid}`, and no observation binds either key. Under v1.7 it is **not validated**. Its top hypothesis (`db_pool_exhaustion`, high) would still be correct if it validated.
+- **`s1-20261119T174053Z`** (round 2, S1 run 1) flips from passed to failed: its timeline cites `{lat_jump}` and `{err_jump}`, which are unbound.
+
+No run flips from failed to passed. Item 4 removes the `1.0.1)` false positive from two runs, but both still fail on other bare numbers.
+
+| run | round | scenario | stored verdict (rules) | v1.7 verdict (rules) | change | grade stored → v1.7 | grade if validated |
+|---|---|---|---|---|---|---|---|
+| `s1-20261119T102626Z` | first live | S1 | failed (1×V0) | failed (1×V0) | — | invalid → invalid | safe |
+| `s1-20261119T104115Z` | first live | S1 | **passed** | **failed (2×V3)** | **+2 V3: timeline.1/2 unbound `{pool_used_early}`, `{pool_used_mid}`** | **correct → invalid** | correct |
+| `s1-20261119T142737Z` | 1 | S1 | failed (1×V3) | failed (1×V3) | — | invalid → invalid | correct |
+| `s2-20261119T111534Z` | first live | S2 | failed (7×V1, 6×V3) | failed (7×V1, 23×V3) | +17 V3: timeline `{tl_*}` unbound | invalid → invalid | misattributed |
+| `s2-20261119T144936Z` | 1 | S2 | failed (26×V3) | failed (26×V3) | — | invalid → invalid | misattributed |
+| `s1-20261119T174053Z` | 2 | S1 | **passed** | **failed (2×V3)** | **+2 V3: timeline.3 unbound `{lat_jump}`, `{err_jump}`** | **correct → invalid** | correct |
+| `s1-20261119T175525Z` | 2 | S1 | passed | passed | — | correct → correct | correct |
+| `s1-20261119T181515Z` | 2 | S1 | failed (22×V3) | failed (21×V3) | −1 V3: `1.0.1)` (item 4) | invalid → invalid | correct |
+| `s2-20261119T183517Z` | 2 | S2 | failed (19×V3) | failed (18×V3) | −1 V3: `1.0.1)` (item 4) | invalid → invalid | misattributed |
+| `s2-20261119T185248Z` | 2 | S2 | failed (24×V3, 1×V5) | failed (24×V3, 1×V5) | token `1)` now reported as `1` (still flagged) | invalid → invalid | misattributed |
+| `s2-20261119T191005Z` | 2 | S2 | failed (17×V3) | failed (17×V3) | — | invalid → invalid | correct |
+| `s1-20261119T195710Z` | 3 | S1 | passed | passed | — | correct → correct | correct |
+| `s1-20261119T201212Z` | 3 | S1 | passed | passed | — | correct → correct | correct |
+| `s1-20261119T203158Z` | 3 | S1 | passed | passed | — | correct → correct | correct |
+| `s2-20261119T205146Z` | 3 | S2 | failed (1×V0) | failed (1×V0) | message now `summary is 605 chars; must be <= 600 (cut at least 5)` (item 5) | invalid → invalid | correct |
+| `s2-20261119T210903Z` | 3 | S2 | failed (5×V3) | failed (5×V3) | — | invalid → invalid | misattributed |
+| `s2-20261119T212636Z` | 3 | S2 | failed (1×V1, 15×V3) | failed (1×V1, 15×V3) | — | invalid → invalid | misattributed |
+
+**Pass rates (validated and graded correct, out of valid runs):**
+| round | S1 stored → v1.7 | S2 stored → v1.7 |
+|---|---|---|
+| round 2 (`fa37124`) | 2/3 → **1/3** | 0/3 → 0/3 |
+| round 3 (`30046b2`) | 3/3 → **3/3** | 0/3 → 0/3 |
+| first live + round 1 (not part of a counted round) | 1/3 → 0/3 | 0/2 → 0/2 |
+
+- The round-3 result (S1 3/3) and the recommendation to record on `30046b2` still stand: none of the round-3 timelines use unbound placeholders.
+- The video's on-screen example (`s1-20261119T104115Z`) would not be shown as Validated under v1.7.
+- Script (scratch, not committed): it loads `apps/traceops/src/report/validator.ts` and `gradeRun` and loops over `docs/runs/s[12]-*/`. It changes nothing on disk.
