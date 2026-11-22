@@ -8,7 +8,7 @@ export type RulerMark = { at: string | null; label: string; tone?: 'fault' | 'si
 
 export function TimeRuler({ marks, now }: { marks: RulerMark[]; now?: number }) {
   const known = marks.filter((m): m is RulerMark & { at: string } => !!m.at && !Number.isNaN(Date.parse(m.at)));
-  if (known.length < 2 && now === undefined) return null;
+  if (known.length === 0 || (known.length < 2 && now === undefined)) return null; // nothing to anchor the ruler on
   const t0 = Date.parse(known[0]!.at);
   const t1 = Math.max(now ?? 0, ...known.map((m) => Date.parse(m.at)));
   const span = t1 - t0 || 1;

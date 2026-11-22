@@ -21,7 +21,7 @@ export function Facts({ inv, incident, row, evidence, calls }: { inv: Investigat
         <div className="fact"><dt>Symptoms started</dt><dd>{clock(incident?.started_at)}</dd></div>
         <div className="fact"><dt>Detected</dt><dd>{clock(incident?.detected_at)} <span className="sub">{offset(incident?.started_at, incident?.detected_at)}</span></dd></div>
         <div className="fact"><dt>Run time</dt><dd>{ran === null ? '—' : duration(ran)}</dd></div>
-        <div className="fact"><dt>Tool calls</dt><dd>{inv.tool_calls} <span className="sub">{ok} ok of {evidence.length}</span></dd></div>
+        <div className="fact"><dt>Tool calls</dt><dd>{evidence.length} <span className="sub">{ok} ok</span></dd></div>
         <div className="fact"><dt>Model</dt><dd>{inv.model}</dd></div>
         <div className="fact"><dt>Tokens</dt><dd>{tokIn.toLocaleString('en-US')} <span className="sub">in</span> {tokOut.toLocaleString('en-US')} <span className="sub">out</span></dd></div>
       </dl>
