@@ -4,7 +4,7 @@
 **Touches:** `packages/contracts/src/report.ts` (V0 message, `ReportApi.summary` description), `docs/contracts/evidence-and-report.md` §2. Frozen.
 
 ## Problem
-Eval round 3, S2 run 1 (`docs/runs/s2-20261119T205146Z`) had the correct top hypothesis (`cpu_saturation`, high). It failed only V0: `summary must be <= 600 chars`, with a 605-char summary. It was the only S2 report in any round with the right answer on top.
+Eval round 3, S2 run 1 (`docs/runs/s2-20261119T205146Z`) had the correct top hypothesis (`cpu_saturation`, high). It failed only V0: `summary must be <= 600 chars`, with a 605-char summary. It was one of only two S2 reports with the right answer on top (the other, `s2-20261119T191005Z` in round 2, failed on 17 bare numbers).
 
 ## Evidence: final summary length in all 17 stored runs
 | | n | min | median | max | > 600 | 566–600 |
