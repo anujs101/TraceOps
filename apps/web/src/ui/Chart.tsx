@@ -78,7 +78,8 @@ export function Chart({ points, unit, splitAt, baseline, mark = -1, size = 'pane
   const leadOnly = firstInc === -1;
   const lead = leadOnly ? all : firstInc > 0 ? all.slice(0, firstInc + 1) : [];
   const inc = leadOnly ? [] : all.slice(Math.max(0, firstInc));
-  const shadeX = leadOnly ? null : !Number.isNaN(split) && split > t0 && split <= t1 ? x(split) : P.l;
+  // shade the incident band only when the series really has a baseline part before it: no split, or a split at/before the first point, shades nothing
+  const shadeX = !Number.isNaN(split) && split > t0 && split <= t1 ? x(split) : null;
   const area = inc.length > 1 ? `${line(inc)} L${x(ts[inc.at(-1)!]!).toFixed(1)},${(P.t + ih).toFixed(1)} L${x(ts[inc[0]!]!).toFixed(1)},${(P.t + ih).toFixed(1)} Z` : null;
 
   const fmt = (v: number) => formatWithUnit(v, unit, true);

@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Api } from './api.ts';
-import { summariseAll } from './lib/summaries.ts';
 import { useLoad } from './lib/useLoad.ts';
 import { IncidentList } from './pages/IncidentList.tsx';
 import { IncidentPage } from './pages/IncidentPage.tsx';
@@ -35,15 +34,22 @@ function useTheme(): [Theme, () => void] {
   return [theme, () => setTheme((t) => (t === 'system' ? 'dark' : t === 'dark' ? 'light' : 'system'))];
 }
 
+export const SUMMARY_RETRY_MS = 10_000;
+
 export function App({ api }: { api: Api }) {
   const hash = useHash();
   const [theme, nextTheme] = useTheme();
   const [invIncident, setInvIncident] = useState<string | null>(null);
-  // one summary load feeds both the sidebar and the incident list
-  const sums = useLoad(() => summariseAll(api), [api], (d) => (d?.some((s) => s.latest?.status === 'running') ? 2000 : 15_000));
   const inc = /^#\/incidents\/([^/]+)$/.exec(hash);
   const inv = /^#\/investigations\/([^/]+)$/.exec(hash);
   const route = inv ? 'investigation' : inc ? 'incident' : 'list';
+  // One summary request feeds the sidebar and the list. It polls only on the list; elsewhere the sidebar keeps the
+  // last data (Shell shows when it was loaded) and it reloads once on re-entering the list. Off the list it still
+  // retries every SUMMARY_RETRY_MS while it has no data at all (a deep link opened while the API was down).
+  const [epoch, setEpoch] = useState(0);
+  const prevRoute = useRef(route);
+  useEffect(() => { if (prevRoute.current !== 'list' && route === 'list') setEpoch((e) => e + 1); prevRoute.current = route; }, [route]);
+  const sums = useLoad(() => api.listIncidentSummaries(), [api, epoch], (d) => (route !== 'list' ? (d ? null : SUMMARY_RETRY_MS) : d?.some((s) => s.latest?.status === 'running') ? 2000 : 15_000));
   const active = inc ? decodeURIComponent(inc[1]!) : inv ? invIncident : null;
   return (
     <Shell sums={sums} activeIncident={active} theme={theme} onTheme={nextTheme} route={route}>

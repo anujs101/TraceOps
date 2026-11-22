@@ -17,7 +17,7 @@ describe('states', () => {
 
   it('API down: names the problem and retries', async () => {
     let calls = 0;
-    const api = { ...apiOver(new MemoryStore()), listIncidents: async () => { calls++; if (calls === 1) throw new ApiError(502, 'bad_gateway'); return []; } };
+    const api = { ...apiOver(new MemoryStore()), listIncidentSummaries: async () => { calls++; if (calls === 1) throw new ApiError(502, 'bad_gateway'); return []; } };
     go('#/', api);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Can't reach the TraceOps API/);
@@ -36,7 +36,7 @@ describe('states', () => {
   });
 
   it('shows a loading skeleton before data arrives', () => {
-    const api = { ...apiOver(new MemoryStore()), listIncidents: () => new Promise<never>(() => {}) };
+    const api = { ...apiOver(new MemoryStore()), listIncidentSummaries: () => new Promise<never>(() => {}) };
     const { container } = go('#/', api);
     expect(container.querySelector('.skeleton[aria-busy="true"]')).toBeTruthy();
   });

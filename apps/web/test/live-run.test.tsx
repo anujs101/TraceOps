@@ -15,7 +15,9 @@ const store = new MemoryStore();
 const api = apiOver(store);
 let invId = '';
 
-beforeAll(() => { invId = loadRun(store, join(RUNS_DIR, 's1-20261119T104115Z')).investigationId; });
+beforeAll(() => { const loaded = loadRun(store, join(RUNS_DIR, 's1-20261119T104115Z'));
+  if (!loaded) throw new Error('recorded run did not validate');
+  invId = loaded.investigationId; });
 afterEach(() => { cleanup(); window.location.hash = ''; });
 const go = (hash: string) => { window.location.hash = hash; return render(<App api={api} />); };
 

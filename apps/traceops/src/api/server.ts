@@ -3,6 +3,7 @@
  *
  *   GET  /api/health
  *   GET  /api/incidents
+ *   GET  /api/incidents/summary                → one row per incident (v1.7), before /:id
  *   GET  /api/incidents/:id
  *   GET  /api/incidents/:id/investigations
  *   POST /api/incidents/:id/rerun              → 202 { job_id }
@@ -27,6 +28,7 @@ const orNotFound = (v: unknown): Reply => (v == null ? notFound : ok(v));
 const ROUTES: Array<{ method: 'GET' | 'POST'; pattern: RegExp; handler: Handler }> = [
   { method: 'GET', pattern: /^\/api\/health$/, handler: async () => ok({ status: 'ok' }) },
   { method: 'GET', pattern: /^\/api\/incidents$/, handler: async (s) => ok(await s.listIncidents()) },
+  { method: 'GET', pattern: /^\/api\/incidents\/summary$/, handler: async (s) => ok(await s.listIncidentSummaries()) },
   { method: 'GET', pattern: /^\/api\/incidents\/([^/]+)$/, handler: async (s, id) => orNotFound(await s.getIncident(id)) },
   {
     method: 'GET', pattern: /^\/api\/incidents\/([^/]+)\/investigations$/,

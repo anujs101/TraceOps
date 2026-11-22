@@ -35,7 +35,7 @@ export function Shell({ children, sums, activeIncident, theme, onTheme, route }:
             <p className="side-label">Recent incidents</p>
             <ul className="side-recent" aria-label="Recent incidents">
               {recent.map((s) => {
-                const proof = s.row ? (s.row.validation === 'passed' ? 'ok' : 'bad') : 'none';
+                const proof = s.latest_report ? (s.latest_report.validation === 'passed' ? 'ok' : 'bad') : 'none';
                 const running = s.latest?.status === 'running';
                 return (
                   <li key={s.incident.id}>
@@ -55,8 +55,11 @@ export function Shell({ children, sums, activeIncident, theme, onTheme, route }:
           </div>
         )}
         <div className="side-foot">
-          <span className={`api-status ${apiOk ? 'is-ok' : sums.error ? 'is-bad' : ''}`} data-testid="api-status" title={sums.error ?? undefined}>
-            <span className="dot" aria-hidden="true" />{apiOk ? 'API connected' : sums.error ? 'API unreachable' : 'Connecting…'}
+          <span className="side-status">
+            <span className={`api-status ${apiOk ? 'is-ok' : sums.error ? 'is-bad' : ''}`} data-testid="api-status" title={sums.error ?? undefined}>
+              <span className="dot" aria-hidden="true" />{apiOk ? 'API connected' : sums.error ? 'API unreachable' : 'Connecting…'}
+            </span>
+            {sums.at !== null && <time className="side-loaded" data-testid="loaded-at" dateTime={new Date(sums.at).toISOString()} title="When the incident list was last loaded">Updated {clock(new Date(sums.at).toISOString())}</time>}
           </span>
           <button type="button" className="theme-btn" onClick={onTheme} aria-label={`Theme: ${theme}. Change theme`} title={`Theme: ${theme}`}>
             {theme === 'light' ? <SunIcon /> : theme === 'dark' ? <MoonIcon /> : <AutoIcon />}

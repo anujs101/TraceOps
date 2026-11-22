@@ -69,6 +69,9 @@ td.r .stack { align-items: flex-end; }
 .proof-dot.proof-bad { background: var(--fault); border-color: var(--fault); }
 .proof-dot.proof-live { border-color: var(--accent); }
 .side-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 10px; border-top: 1px solid var(--border); }
+/* when the sidebar's incident data was last loaded (it stops refreshing off the list page) */
+.side-status { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.side-loaded { font-size: var(--t-xs); color: var(--text-3); font-variant-numeric: tabular-nums; padding-left: 16px; }
 .api-status { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-xs); color: var(--text-3); }
 .api-status.is-ok .dot { background: var(--proven); box-shadow: 0 0 0 3px var(--proven-12); }
 .api-status.is-bad { color: var(--fault); }
@@ -244,6 +247,8 @@ td.r .stack { align-items: flex-end; }
 }
 .banner-head { font-size: var(--t-sm); color: var(--text); }
 .banner-head strong { color: var(--fault); font-size: var(--t-lg); margin-right: 6px; }
+.repair-fixed { font-size: var(--t-sm); color: var(--text-2); margin: 6px 0; }
+.repair-fixed b { font-weight: 600; }
 .violations { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; font-size: var(--t-sm); }
 .violations li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .violations b { color: var(--fault); font-family: var(--mono); font-size: 12px; }
@@ -509,7 +514,7 @@ tr.is-active { background: var(--accent-12); }
 }
 @media (max-width: 1023px) {
   :root { --sidebar-w: 64px; }
-  .brand-name, .side-link span, .side-count, .side-label, .side-inc-main, .api-status { display: none; }
+  .brand-name, .side-link span, .side-count, .side-label, .side-inc-main, .side-status { display: none; }
   .side-link, .side-inc, .brand { justify-content: center; padding-left: 0; padding-right: 0; }
   .side-foot { flex-direction: column; padding: 10px 0; }
   .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -15,8 +15,9 @@ if (port === 4000) throw new Error('dev-api-run must not use port 4000 (the real
 const store = new MemoryStore();
 await seedS1(store);
 for (const dir of runDirs()) {
-  const { investigationId } = loadRun(store, dir);
-  console.log(`loaded ${dir.split('/').pop()} → #/investigations/${investigationId}`);
+  const loaded = loadRun(store, dir);
+  if (!loaded) continue;
+  console.log(`loaded ${dir.split('/').pop()} → #/investigations/${loaded.investigationId}`);
 }
 await startApi(store, { port, log: (l) => console.error(l) });
 console.log(`TraceOps dev API (fixtures + recorded runs) on http://127.0.0.1:${port}/api/incidents`);

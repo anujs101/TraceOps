@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type Load<T> = { data: T | null; error: string | null; loading: boolean; reload: () => void };
+export type Load<T> = { data: T | null; error: string | null; loading: boolean; /** epoch ms of the last successful load */ at: number | null; reload: () => void };
 
 /** Load once, then re-poll while pollMs(data) returns a number. Keeps the last data on a failed poll. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[], pollMs?: (d: T | null) => number | null): Load<T> {
-  const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
+  const [state, setState] = useState<{ data: T | null; error: string | null; loading: boolean; at: number | null }>({ data: null, error: null, loading: true, at: null });
   const [tick, setTick] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(fn, deps);
   useEffect(() => {
     let live = true;
     run().then(
-      (data) => live && setState({ data, error: null, loading: false }),
+      (data) => live && setState({ data, error: null, loading: false, at: Date.now() }),
       (e: unknown) => live && setState((s) => ({ ...s, error: e instanceof Error ? e.message : String(e), loading: false })),
     );
     return () => { live = false; };

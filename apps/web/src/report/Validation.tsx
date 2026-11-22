@@ -1,5 +1,19 @@
-import type { ReportRow } from '../api.ts';
+import type { ReportRowView as ReportRow } from '../api.ts';
 import { jumpTo } from '../lib/jump.ts';
+import { repairFixed } from '../lib/repair.ts';
+
+/** "repair fixed: [V0] …": the first round's violations the repair round removed. Nothing without a 2-round history. */
+function RepairFixed({ row }: { row: ReportRow }) {
+  const fixed = repairFixed(row.attempts);
+  if (!fixed) return null;
+  return (
+    <p className="repair-fixed" data-testid="repair-fixed">
+      <b>repair fixed:</b>{' '}
+      {fixed.length === 0 ? <span>nothing (the first round's violations are all still present)</span>
+        : fixed.map((v, i) => <span key={i}>{i > 0 && ', '}[{v.rule}] {v.message}</span>)}
+    </p>
+  );
+}
 
 /**
  * Unvalidated: a loud banner with every violation listed (no disclosure can
@@ -23,6 +37,7 @@ export function ValidationBanner({ row }: { row: ReportRow }) {
           {' '}{row.violations.length} {row.violations.length === 1 ? 'violation' : 'violations'}.
         </span>
       </p>
+      <RepairFixed row={row} />
       {row.violations.length > 0 && (
         <ul className="violations" aria-label="Violations">
           {row.violations.map((v, i) => <li key={i}><b>{v.rule}</b> <code>{v.path}</code> <span>{v.message}</span></li>)}
@@ -44,6 +59,7 @@ export function ValidationSeal({ row }: { row: ReportRow }) {
       <span className="seal-note">
         Every claim cites stored evidence and every number matches it (rules V0–V8){row.repair_attempted ? ', after one repair round' : ''}.
       </span>
+      <RepairFixed row={row} />
       {row.warnings.length === 0 ? <span className="seal-note">No warnings.</span> : (
         <details className="warnings">
           <summary>{row.warnings.length} {row.warnings.length === 1 ? 'warning' : 'warnings'}</summary>

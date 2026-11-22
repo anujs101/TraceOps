@@ -8,6 +8,7 @@ import type { MemoryStore } from '../../traceops/src/api/memory-store.ts';
 export function apiOver(store: MemoryStore): Api {
   return {
     listIncidents: () => store.listIncidents(),
+    listIncidentSummaries: () => store.listIncidentSummaries(),
     getIncident: (id) => store.getIncident(id),
     listInvestigations: (id) => store.listInvestigations(id),
     getInvestigation: (id) => store.getInvestigation(id),
