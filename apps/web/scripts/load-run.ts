@@ -59,7 +59,8 @@ export function loadRun(store: MemoryStore, dir: string): { incidentId: string; 
   store.addIncident(inc as never);
   store.putInvestigation({ ...inv, incident_id: inc.id } as never);
   store.evidence.set(inv.id, read(dir, 'evidence.json'));
-  store.reports.set(inv.id, read(dir, 'report.json'));
+  // runs recorded before v1.7 have no attempts; the store reads those back as [] (migration 002 default)
+  store.reports.set(inv.id, { attempts: [], ...read(dir, 'report.json') });
   for (const c of read(dir, 'llm_calls.json')) store.addLlmCall(c);
   return { incidentId: inc.id, investigationId: inv.id };
 }

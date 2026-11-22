@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { Evidence, Incident, LlmCall, ReportApi, toIsoUtcMs } from '@traceops/contracts';
 import type { EvidenceSink, IncidentSummary, InvestigationRow, InvestigationStore } from '../seams.ts';
-import type { ReportAttempt, ReportRow } from '../report/generate.ts';
+import type { ReportRow } from '../report/generate.ts';
 import type { LlmCallRecord } from '../llm/recorder.ts';
 import { toLlmCallRow } from '../llm/recorder.ts';
 
 // `reports.attempts` entries use H's canonical ReportAttempt (src/report/generate.ts, persistence.md §1 v1.7).
-// ReportRow.attempts stays optional in the type until session I merges; save() writes [] when absent,
-// and getReport() always returns an array.
+// Rows stored before v1.7 read back as [] (migration 002 default).
 
 const iso = (d: Date): string => toIsoUtcMs(d);
 const isoN = (d: Date | null): string | null => (d ? toIsoUtcMs(d) : null);
@@ -122,7 +121,7 @@ export class PgInvestigationStore implements InvestigationStore {
     return r.rows.map(mapEvidence);
   }
 
-  async getReport(investigationId: string): Promise<(ReportRow & { attempts: ReportAttempt[] }) | null> {
+  async getReport(investigationId: string): Promise<ReportRow | null> {
     const r = await this.pool.query('SELECT * FROM reports WHERE investigation_id = $1', [investigationId]);
     const x = r.rows[0];
     if (!x) return null;
@@ -172,7 +171,7 @@ export class PgInvestigationStore implements InvestigationStore {
       save: async (row: ReportRow) => {
         if (row.investigation_id !== investigationId) throw new Error('report row belongs to another investigation');
         // only the validator fields of each round: an earlier round's report text is never stored
-        const attempts = (row.attempts ?? []).map(({ round, validation, violations, warnings }) => ({ round, validation, violations, warnings }));
+        const attempts = row.attempts.map(({ round, validation, violations, warnings }) => ({ round, validation, violations, warnings }));
         await this.pool.query(
           `INSERT INTO reports (investigation_id, report, validation, violations, warnings, repair_attempted, attempts)
            VALUES ($1,$2::jsonb,$3,$4::jsonb,$5::jsonb,$6,$7::jsonb)

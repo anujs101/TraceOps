@@ -30,8 +30,8 @@ export type ReportRow = {
   violations: ValidationResult['violations'];
   warnings: ValidationResult['warnings'];
   repair_attempted: boolean;
-  /** Validator result of every round, in round order (v1.7). Optional in the type only so older row literals still compile. */
-  attempts?: ReportAttempt[];
+  /** Validator result of every round, in round order (v1.7). `[]` on rows stored before v1.7 (migration 002 default). */
+  attempts: ReportAttempt[];
 };
 
 export interface ReportSink { save(row: ReportRow): Promise<void> }

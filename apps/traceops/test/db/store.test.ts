@@ -74,10 +74,10 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
     it('reports save, upsert and read back; completed needs a report row', async () => {
       const inv = await newInvestigation();
       await expect(store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 4, error: null })).rejects.toThrow(/reports row/);
-      const row = { investigation_id: inv.id, report: firstLiveReport, validation: 'failed' as const, violations: [], warnings: [], repair_attempted: true };
+      const row = { investigation_id: inv.id, report: firstLiveReport, validation: 'failed' as const, violations: [], warnings: [], repair_attempted: true, attempts: [] };
       await store.reportSink(inv.id).save(row);
       await store.reportSink(inv.id).save({ ...row, validation: 'passed' });
-      expect(await store.getReport(inv.id)).toEqual({ ...row, validation: 'passed', attempts: [] }); // saved without attempts → []
+      expect(await store.getReport(inv.id)).toEqual({ ...row, validation: 'passed' });
       await store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 4, error: null });
       const done = await store.getInvestigation(inv.id);
       expect(done).toMatchObject({ status: 'completed', tool_calls: 4, error: null });
@@ -89,7 +89,7 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       const inv = await newInvestigation();
       // what a reclaimer's failRunningForJob does to the stale run's row
       await db.pool.query(`UPDATE investigations SET status = 'failed', error = 'worker_lost', finished_at = now() WHERE id = $1`, [inv.id]);
-      await store.reportSink(inv.id).save({ investigation_id: inv.id, report: firstLiveReport, validation: 'passed', violations: [], warnings: [], repair_attempted: false });
+      await store.reportSink(inv.id).save({ investigation_id: inv.id, report: firstLiveReport, validation: 'passed', violations: [], warnings: [], repair_attempted: false, attempts: [] });
       await store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 4, error: null });
       expect(await store.getInvestigation(inv.id)).toMatchObject({ status: 'failed', error: 'worker_lost' });
     });
@@ -163,7 +163,7 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
 
   describe('listIncidentSummaries (v1.7, one query)', () => {
     const report = (validation: 'passed' | 'failed', rep: unknown = firstLiveReport) =>
-      ({ report: rep, validation, violations: [], warnings: [], repair_attempted: validation === 'passed' });
+      ({ report: rep, validation, violations: [], warnings: [], repair_attempted: validation === 'passed', attempts: [] });
 
     it('newest incident first; latest investigation + its report + a count; top_hypothesis from ReportApi', async () => {
       await db.pool.query('TRUNCATE incidents CASCADE');

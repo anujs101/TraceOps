@@ -2,26 +2,13 @@
  * Client for the TraceOps read API (apps/traceops/src/api/server.ts).
  * Types come from the contracts package and the frozen seams; none are redeclared here.
  */
-import type { Evidence, Incident, LlmCall } from '@traceops/contracts';
+import type { Evidence, Incident, LlmCall, ValidationResult } from '@traceops/contracts';
 import type { IncidentSummary, InvestigationRow } from '../../traceops/src/seams.ts';
-import type { ReportRow } from '../../traceops/src/report/generate.ts';
+import type { ReportAttempt, ReportRow } from '../../traceops/src/report/generate.ts';
 
-export type { Evidence, Incident, IncidentSummary, LlmCall, InvestigationRow, ReportRow };
-
-/**
- * One round of the report's validator result (persistence.md §1: reports.attempts, v1.7).
- * Local view until H's canonical `ReportAttempt` (src/report/generate.ts) carries it; main swaps this for an import at merge.
- * The shape here follows persistence.md; H's current type nests violations under `validation`, so readers accept both.
- */
-export type ReportAttempt = {
-  round: number;
-  validation?: 'passed' | 'failed' | { passed?: boolean; violations?: Violation[]; warnings?: Violation[] };
-  violations?: Violation[];
-  warnings?: Violation[];
-};
-export type Violation = { rule: string; path: string; message: string };
-/** `attempts` is optional: absent on rows stored before v1.7 and until H writes it. */
-export type ReportRowView = ReportRow & { attempts?: ReportAttempt[] };
+export type { Evidence, Incident, IncidentSummary, LlmCall, InvestigationRow, ReportAttempt, ReportRow };
+/** One validator violation (contracts ValidationResult). */
+export type Violation = ValidationResult['violations'][number];
 
 export interface Api {
   listIncidents(): Promise<Incident[]>;
@@ -31,7 +18,7 @@ export interface Api {
   listInvestigations(incidentId: string): Promise<InvestigationRow[]>;
   getInvestigation(id: string): Promise<InvestigationRow | null>;
   listEvidence(investigationId: string): Promise<Evidence[]>;
-  getReport(investigationId: string): Promise<ReportRowView | null>;
+  getReport(investigationId: string): Promise<ReportRow | null>;
   listLlmCalls(investigationId: string): Promise<LlmCall[]>;
   rerun(incidentId: string): Promise<{ job_id: string }>;
   cancel(investigationId: string): Promise<void>;

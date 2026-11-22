@@ -1,4 +1,4 @@
-import type { ReportRowView as ReportRow } from '../api.ts';
+import type { ReportRow } from '../api.ts';
 import { jumpTo } from '../lib/jump.ts';
 import { repairFixed } from '../lib/repair.ts';
 
