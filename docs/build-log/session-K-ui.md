@@ -1,0 +1,11 @@
+# Session K: follow-up in API + UI
+
+Rules: commit per step, never commit package-lock.json, never push, no live LLM, dev API on :4100 only.
+Hard stop: 23:00 IST no new work; no test runs after 23:15.
+
+## Steering
+- Seed two follow-up cases: (a) failed initial db_pool_exhaustion -> validated follow-up cpu_saturation (banner), (b) follow-up agrees with initial (no banner).
+- Screenshots from the seed are named `docs/assets/phase2-followup-seed.png` and captioned as seed data. The real screenshot comes from J's live S2 run after J merges.
+
+## Log
+- 0: started 14:4x IST. J not merged and no stored run has two investigations, so seed is the fallback.
