@@ -1,6 +1,6 @@
 # Contract: TraceOps persistence, job queue and state machines
 
-**Status:** v1.7 (2026-11-22: `incidents.first_started_at`, `reports.attempts`, reopen job key; v1.1 2026-11-18: `llm_calls` amended) · Database `traceops` (same Postgres container as `demo`, see `environment.md`). Telemetry is queried live and never copied here. Only evidence the investigator actually saw is stored.
+**Status:** v1.8 (2026-12-03: follow-up trigger, `investigations.follows_investigation_id`, follow-up job key; v1.7 2026-11-22: `incidents.first_started_at`, `reports.attempts`, reopen job key; v1.1 2026-11-18: `llm_calls` amended) · Database `traceops` (same Postgres container as `demo`, see `environment.md`). Telemetry is queried live and never copied here. Only evidence the investigator actually saw is stored.
 **Time:** columns are `timestamptz`. Every value leaving the database (API, evidence, reports) is serialised as IsoUtcMs.
 
 ## 1. Tables
@@ -8,7 +8,7 @@
 |---|---|---|
 | `incidents` | `id`, `fingerprint`, `service`, `group`, `status`, `severity`, `first_started_at` (v1.7), `started_at`, `detected_at`, `resolved_at`, `reopen_count`, `trigger jsonb` | partial unique index `(fingerprint) WHERE status='open'`. v1.7: `first_started_at timestamptz NOT NULL` is set on first open and never changed; `started_at`/`detected_at` describe the **current episode** (a reopen moves them, `detection.md` §4) |
 | `investigation_jobs` | `id`, `incident_id`, `idempotency_key UNIQUE`, `status`, `attempts`, `max_attempts=2`, `lease_until`, `last_error`, `created_at`, `updated_at` | queue |
-| `investigations` | `id`, `incident_id`, `job_id`, `status`, `trigger` (`auto`/`manual`), `model`, `started_at`, `finished_at`, `tool_calls`, `cancel_requested`, `error` | one per attempt or run |
+| `investigations` | `id`, `incident_id`, `job_id`, `status`, `trigger` (`auto`/`manual`/`followup`, v1.8), `follows_investigation_id` (v1.8), `model`, `started_at`, `finished_at`, `tool_calls`, `cancel_requested`, `error` | one per attempt or run. v1.8 (migration `003_v1_8.sql`): `follows_investigation_id uuid NULL REFERENCES investigations(id)`, set only when `trigger = 'followup'` (CHECK). At claim time it is the newest `completed` investigation of the same episode (`started_at ≥ incidents.started_at`), else NULL. `listInvestigations` returns newest first (`started_at DESC, id DESC`) |
 | `evidence` | per `evidence-and-report.md` §1; unique `(investigation_id, id)` | append-only |
 | `reports` | `investigation_id PK`, `report jsonb`, `validation` (`passed`/`failed`), `violations jsonb`, `warnings jsonb`, `repair_attempted`, `attempts jsonb` (v1.7) | `report`, `validation`, `violations`, `warnings` describe the **final** attempt. v1.7: `attempts jsonb NOT NULL DEFAULT '[]'` holds the validator result of every round, in round order: `[{ round: 0\|1, validation, violations, warnings }]`. It never holds an earlier attempt's report text |
 | `llm_calls` | **v1.1**, see §1a | one row per provider **attempt**; cost, latency and error source |
@@ -67,7 +67,8 @@ WHERE id = (SELECT id FROM investigation_jobs
 RETURNING *;
 ```
 - Heartbeat extends the lease every 30 s. The investigation budget (3 min) is shorter than the lease (5 min).
-- Idempotency: `incident:<id>:auto` (first open); `incident:<id>:reopen:<reopen_count>` (each reopen, v1.7); manual re-run `incident:<id>:manual:<uuid>`; `ON CONFLICT DO NOTHING`.
+- Idempotency: `incident:<id>:auto` (first open); `incident:<id>:reopen:<reopen_count>` (each reopen, v1.7); `incident:<id>:followup:<reopen_count>` (each resolve, v1.8, `trigger = 'followup'`); manual re-run `incident:<id>:manual:<uuid>`; `ON CONFLICT DO NOTHING`.
+- v1.8: a follow-up job whose `<reopen_count>` is stale at claim time ends `done` with `last_error = 'superseded_by_reopen'` and writes no investigation (`detection.md` §4).
 - **Retry only infrastructure failures** (LLM 429/5xx after SDK retries, DB errors, crash). Each attempt is a new `investigations` row. After 2 attempts the job is `dead`.
 - `validation: failed` and `insufficient_evidence` are **completed** investigations, never retried.
 - The idle worker polls every 1 s.
@@ -75,7 +76,7 @@ RETURNING *;
 ## 3. State machines
 - **Job:** `queued → running → done | failed`; `failed → queued` while attempts < max, else `dead`.
 - **Investigation:** `running → completed | failed | cancelled`. `completed` ⇒ a `reports` row exists. `cancel_requested` is checked before each model turn and each tool call.
-- **Incident:** `open ⇄ resolved` (reopen within `reopen_window_s`; v1.7: each reopen is a new episode with its own investigation job).
+- **Incident:** `open ⇄ resolved` (reopen within `reopen_window_s`; v1.7: each reopen is a new episode with its own investigation job; v1.8: each resolve enqueues one follow-up investigation of the episode).
 
 ## 4. Retention
 Keep everything (local demo). Production would need retention and access control, because evidence holds redacted log text.

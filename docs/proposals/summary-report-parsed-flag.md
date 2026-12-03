@@ -1,6 +1,6 @@
 # Proposal: `IncidentSummary.latest_report.report_parsed`
 
-**From:** main session (I merge) · 2026-11-22 · **Status:** PROPOSED for v1.8, not applied. Needs a `contracts/*` branch.
+**From:** main session (I merge) · 2026-11-22 · **Status:** v1.8: ACCEPTED as item 5 (and 6, newest-first investigations) of `docs/proposals/contracts-v1.8.md`; applied on `contracts/v1.8`.
 **Touches:** `apps/traceops/src/seams.ts` (`IncidentSummary`). Frozen.
 
 ## Problem

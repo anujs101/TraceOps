@@ -1,6 +1,6 @@
 # Proposal: `log_volume`'s first point counts one step before the window
 
-**From:** main session (H merge review) · 2026-11-22 · **Status:** PROPOSED, not applied. Needs a `contracts/*` branch.
+**From:** main session (H merge review) · 2026-11-22 · **Status:** v1.8: ACCEPTED as item 7 (option C) of `docs/proposals/contracts-v1.8.md`; applied on `contracts/v1.8`.
 **Touches:** `docs/contracts/tools.md` §6 (v1.7 wording). Frozen.
 
 ## Problem

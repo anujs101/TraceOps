@@ -47,7 +47,7 @@ export function scenarioIncident(sc: Scenario) {
     trigger: [{ rule_id: 'latency-p95', query: 'latency_p95', threshold: 1, observed: 2, at: m.deploy_at }],
   });
   const investigationStart = m.end;
-  return { incident, investigationStart, windows: deriveWindows(incident.started_at, investigationStart), manifest: m };
+  return { incident, investigationStart, windows: deriveWindows(incident, investigationStart), manifest: m };
 }
 
 export function harness(sc: Scenario, script: Parameters<typeof replayFetch>[0], over: Partial<ToolContext> = {}) {

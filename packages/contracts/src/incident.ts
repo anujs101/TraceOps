@@ -46,11 +46,17 @@ export const InvestigationWindows = z.object({
 export type InvestigationWindows = z.infer<typeof InvestigationWindows>;
 
 const MIN = 60_000;
-/** detection.md §6, as executable spec. */
-export function deriveWindows(startedAt: string, investigationStart: string): InvestigationWindows {
-  const s = Date.parse(startedAt), now = Date.parse(investigationStart);
+/**
+ * detection.md §6, as executable spec.
+ * v1.8: the baseline length is anchored to detection, min(detected_at − (started_at − 2 min), 15 min),
+ * instead of growing with the investigation start. A follow-up after resolution or a late manual
+ * re-run therefore gets the same baseline as the initial investigation, not one reaching back before
+ * the healthy period (docs/proposals/contracts-v1.8.md, item 3).
+ */
+export function deriveWindows(incident: Pick<Incident, 'started_at' | 'detected_at'>, investigationStart: string): InvestigationWindows {
+  const s = Date.parse(incident.started_at), now = Date.parse(investigationStart);
   const incStart = s - 2 * MIN;
-  const len = Math.min(now - incStart, 15 * MIN);
+  const len = Math.min(Date.parse(incident.detected_at) - incStart, 15 * MIN);
   const iso = (t: number) => new Date(t).toISOString();
   return {
     incident: { start: iso(incStart), end: iso(now) },

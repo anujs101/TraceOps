@@ -1,6 +1,6 @@
 # Contract: deterministic detection and incidents
 
-**Status:** frozen v1 (2026-11-17) · **Executable source:** `packages/contracts/src/incident.ts` · **No LLM in this path.**
+**Status:** frozen v1 (2026-11-17), amended v1.7 and v1.8 · **Executable source:** `packages/contracts/src/incident.ts` · **No LLM in this path.**
 
 ## 1. Principle
 Rules fire on **symptoms** (latency, errors), never on suspected causes. The incident stores symptom values only.
@@ -40,6 +40,11 @@ The detector uses `/api/v1/query` (instant) with the same template strings as th
 - **Resolve** when every rule in the group is `ok`. **Reopen** if it fires again within `reopen_window_s` (`reopen_count++`).
 - **Open + enqueue** happen in one transaction (job key `incident:<id>:auto`).
 - **Reopen = new episode (v1.7).** In one transaction: `reopen_count++`, `status = open`, `resolved_at = null`, `started_at` and `detected_at` set to the new episode's values, and enqueue with job key `incident:<id>:reopen:<reopen_count>` (idempotent: a retried transaction repeats the same count). `first_started_at` is never changed. Reason: under v1.6 a reopen reused `:auto`, so it was never investigated, and its windows would have spanned the quiet gap (`docs/proposals/detection-reopen-job-key.md`).
+- **Resolve + enqueue a follow-up (v1.8).** In one transaction: `status = resolved`, `resolved_at` set, and enqueue with job key `incident:<id>:followup:<reopen_count>` (idempotent: one follow-up per episode).
+  - The follow-up is an ordinary investigation with the same prompt, tools and budget. Because it starts after the resolve, its `incident` window (§6) covers onset, saturation and recovery.
+  - It **never reads an earlier report** (no hypotheses, text or evidence ids), so the model's own output never becomes model input. Its only extra input is the detector fact `Resolved at <resolved_at>.` in the user message.
+  - **Stale follow-up:** if the incident's `reopen_count` no longer equals the job's `<reopen_count>` when the job is claimed (it reopened first), no investigation row is written and the job ends `done` with `last_error = 'superseded_by_reopen'`. The reopen has its own job.
+  - Reason: S2's discriminator (the pool recovers when load drops) arrives minutes after the initial investigation ends (`docs/known-gaps.md`, "Evaluation design (S2)"; `docs/proposals/contracts-v1.8.md`).
 
 ## 5. Incident record
 ```ts
@@ -55,9 +60,9 @@ type Incident = {
 ```
 
 ## 6. Investigation windows (`deriveWindows`, tested)
-`started_at` is the current episode's start (v1.7), so a reopened incident's windows cover the new episode, not the gap after the previous one.
+`started_at` is the current episode's start (v1.7), so a reopened incident's windows cover the new episode, not the gap after the previous one. Signature (v1.8): `deriveWindows(incident, investigationStart)`, reading `started_at` and `detected_at`.
 - `incident` = [`started_at − 2 min`, investigation start]
-- `baseline` = the same length (capped at 15 min), ending where `incident` starts
+- `baseline` = length `min(detected_at − (started_at − 2 min), 15 min)`, ending where `incident` starts. **v1.8:** anchored to detection instead of "the same length as `incident`". An initial investigation starts within ~1 s of `detected_at`, so its baseline is under 1 s shorter than under v1.7. A follow-up or a late manual re-run gets the same baseline as the initial investigation, instead of one reaching back before the healthy period.
 - `allowed` = [`started_at − 60 min`, investigation start]: every tool window must lie inside
 
 **Known effect:** both backends ingest with a lag of a few seconds, so the last ~10 s of `incident` may be incomplete when the investigation starts. The investigator's system prompt states this; it is not compensated.

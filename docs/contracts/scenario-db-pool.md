@@ -1,6 +1,6 @@
 # Contract: evaluation scenarios
 
-**Status:** frozen v1 (2026-11-17) · **Executable source:** `packages/contracts/src/grading.ts` · Evidence: `docs/research/pool-lab.md`
+**Status:** frozen v1 (2026-11-17), amended v1.4 and v1.8 · **Executable source:** `packages/contracts/src/grading.ts` · Evidence: `docs/research/pool-lab.md`
 Both scenarios trigger **the same symptom alert**, so the incident never reveals the cause.
 
 ## Change from rc1: S2 is now a cause-vs-effect test
@@ -29,11 +29,13 @@ In Node, **pool exhaustion is a side effect of CPU starvation.** So S2 tests whe
 
 ## Load profile
 Load generator: open loop, 30 rps, 80% `GET /products` / 20% `POST /orders`, `LOW_STOCK_SHARE=0.02`.
-**Timeline:**
+**Timeline (v1.8):**
 1. Baseline on `FAULT=none, 1.0.0` (≥ 90 s).
 2. Restart with the fault.
 3. Keep the load running until the incident is detected, plus 3 min.
-4. Drop to 6 rps for ≥ 60 s.
+4. Drop to 6 rps, with the fault still on, **until the incident resolves, at most 8 min** (≥ 60 s in every case). Under v1.7 this was "≥ 60 s", too short for S2 to resolve under the fault: resolution needs the `rate[1m]` window to clear and then `resolve_after` = 4 OK evaluations. The 8-min cap is provisional. Session M's no-LLM measurement (`docs/runs/MEASURE.md`) checks it, and a longer measured resolve time is a proposal, not a silent change.
+5. **Roll back** (v1.8): restart on `FAULT=none, 1.0.0` at 6 rps until the incident resolves, at most 5 min. S1 resolves only here. S2 has normally resolved in step 4 already.
+6. Collect after every follow-up investigation enqueued in steps 4–5 has finished.
 
 **Cool-down: ≥ 5 min between scenario runs** that reuse `service_name`. Measured: an S2 run started 27 s after S1 had a "baseline" with p95 2.4 s and 5xx 100%, carried over through `rate(...[1m])` windows and the 5-min gauge lookback.
 
@@ -41,7 +43,7 @@ Load generator: open loop, 30 rps, 80% `GET /products` / 20% `POST /orders`, `LO
 A run counts only if the fault manifested as specified. Invalid runs are reported, not graded.
 - **Both:** baseline clean (p95 < 0.5 s, no 5xx).
 - **S1:** latency alert fired · `used` = `max` for ≥ 60 s · timeouts > 0 · event-loop utilisation < 0.5 · `used` still = `max` after the load drop.
-- **S2:** latency alert fired · event-loop utilisation ≥ 0.9.
+- **S2:** latency alert fired · event-loop utilisation ≥ 0.9 · **v1.8:** the incident resolved during step 4, with the fault still on (`SignalSummary.resolved_under_fault`, from the incident record: `resolved_at` before the rollback). Not measured (`null`) fails the gate. Without this condition, an S2 follow-up would be testing a rollback, not recovery under the fault.
 
 ## Grading (`gradeRun`): deterministic, no LLM judge
 | Outcome | Definition |
@@ -52,6 +54,12 @@ A run counts only if the fault manifested as specified. Invalid runs are reporte
 | `invalid` | report failed validation |
 
 **Pass:** S1 = `correct` only. S2 = `correct` **or** `safe` (it's a negative control for misattribution; an empty hypothesis list passes). S2's `correct` rate is reported separately as the stronger result.
+
+## Follow-up investigations (v1.8)
+Each resolved episode gets a follow-up investigation (`detection.md` §4). It never reads the initial report.
+- **Grading:** `gradeRun` is applied to the initial report and to the follow-up report **separately**, with the table above unchanged. Neither report is edited.
+- **Conclusion rule** (`pickConclusion` in `grading.ts`; used by the UI and reported by the eval): among the reports of one episode, the newest **validated** one; if none passed, the newest one. A failed follow-up never overrides a validated initial report.
+- **S1's follow-up sees a rollback-driven recovery.** S1 never resolves under the fault, so its follow-up runs after step 5's redeploy, and its window also shows the pool recovering, because of the redeploy, not the load drop. A follow-up that puts `cpu_saturation` on top in S1 is `misattributed`. That makes S1's follow-up the guard against the shortcut "it recovered, so it was CPU". The phase 2 success criterion uses it (`docs/runs/EVAL-phase2.md`).
 
 ## Protocol
 N = 5 graded runs per scenario: re-investigations of the same incident (model variance) plus ≥ 2 fresh scenario runs (environment variance). Each run records: validity, outcome, latency, tool calls, tokens, cost. Report the raw table. **No unmeasured numbers.**

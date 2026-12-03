@@ -122,9 +122,22 @@ describe('incident', () => {
       status: 'open', severity: 'critical', first_started_at: '2026-11-16T18:04:00.000Z', started_at: '2026-11-16T18:04:00.000Z', detected_at: '2026-11-16T18:04:30.000Z',
       resolved_at: null, reopen_count: 0, trigger: [{ rule_id: 'http-latency-p95', query: 'latency_p95', threshold: 1, observed: 2.1, at: '2026-11-16T18:04:30.000Z' }] };
     expect(Incident.safeParse(inc).success).toBe(true);
-    const w = deriveWindows(inc.started_at, '2026-11-16T18:05:00.000Z');
+    const w = deriveWindows(inc, '2026-11-16T18:05:00.000Z');
     expect(w.incident).toEqual({ start: '2026-11-16T18:02:00.000Z', end: '2026-11-16T18:05:00.000Z' });
-    expect(w.baseline).toEqual({ start: '2026-11-16T17:59:00.000Z', end: '2026-11-16T18:02:00.000Z' });
+    // v1.8: baseline length = detected_at − (started_at − 2 min) = 2.5 min, not the incident window's 3 min
+    expect(w.baseline).toEqual({ start: '2026-11-16T17:59:30.000Z', end: '2026-11-16T18:02:00.000Z' });
+  });
+  it('v1.8: a follow-up long after detection keeps the initial baseline; the incident window grows', () => {
+    const inc = { started_at: '2026-11-16T18:04:00.000Z', detected_at: '2026-11-16T18:04:30.000Z' };
+    const initial = deriveWindows(inc, '2026-11-16T18:04:30.200Z');
+    const followUp = deriveWindows(inc, '2026-11-16T18:12:00.000Z');
+    expect(followUp.baseline).toEqual(initial.baseline);
+    expect(followUp.incident).toEqual({ start: '2026-11-16T18:02:00.000Z', end: '2026-11-16T18:12:00.000Z' });
+    expect(followUp.allowed).toEqual({ start: '2026-11-16T17:04:00.000Z', end: '2026-11-16T18:12:00.000Z' });
+  });
+  it('v1.8: the baseline length is still capped at 15 min', () => {
+    const w = deriveWindows({ started_at: '2026-11-16T18:00:00.000Z', detected_at: '2026-11-16T18:20:00.000Z' }, '2026-11-16T18:20:01.000Z');
+    expect(w.baseline).toEqual({ start: '2026-11-16T17:43:00.000Z', end: '2026-11-16T17:58:00.000Z' });
   });
   it('v1.7: first_started_at is required', () => {
     const inc = { id: '7a1f2c1e-5b0e-4b7a-9d55-0f8b6f6b2b11', fingerprint: 'a'.repeat(64), service: 'demo-service', group: 'http-slo',

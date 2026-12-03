@@ -15,7 +15,7 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
 };
 
 export function buildSystemPrompt(incident: Incident, investigationStart: string): string {
-  const w = deriveWindows(incident.started_at, investigationStart);
+  const w = deriveWindows(incident, investigationStart);
   return [
     'You are TraceOps, an incident investigator for one production service. You find the most probable cause of the incident below, using ONLY the four tools provided. You cannot run queries of your own, read code or change anything.',
     '',
@@ -106,7 +106,7 @@ export function buildUserMessage(incident: Incident): string {
 
 /** System prompt for the structured report request (separate from tool calling). */
 export function buildReportSystemPrompt(incident: Incident, investigationStart: string): string {
-  const w = deriveWindows(incident.started_at, investigationStart);
+  const w = deriveWindows(incident, investigationStart);
   return [
     'You write the final incident investigation report as JSON matching the given schema, from the evidence below and nothing else.',
     'Observations are facts directly supported by evidence; hypotheses are inferences, ordered most probable first; recommendations are proposals that reference a hypothesis.',

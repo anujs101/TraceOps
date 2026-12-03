@@ -25,7 +25,7 @@ function mapInvestigation(r: any): InvestigationRow {
   return {
     id: r.id, incident_id: r.incident_id, job_id: r.job_id, status: r.status, trigger: r.trigger, model: r.model,
     started_at: iso(r.started_at), finished_at: isoN(r.finished_at), tool_calls: r.tool_calls,
-    cancel_requested: r.cancel_requested, error: r.error,
+    cancel_requested: r.cancel_requested, error: r.error, follows_investigation_id: r.follows_investigation_id ?? null,
   };
 }
 
@@ -72,6 +72,7 @@ export class PgInvestigationStore implements InvestigationStore {
               inv."trigger" AS inv_trigger, inv.model AS inv_model, inv.started_at AS inv_started_at,
               inv.finished_at AS inv_finished_at, inv.tool_calls AS inv_tool_calls,
               inv.cancel_requested AS inv_cancel_requested, inv.error AS inv_error,
+              inv.follows_investigation_id AS inv_follows_investigation_id,
               r.investigation_id AS rep_id, r.report AS rep_report, r.validation AS rep_validation,
               r.repair_attempted AS rep_repair_attempted,
               cnt.n AS investigation_count
@@ -85,13 +86,13 @@ export class PgInvestigationStore implements InvestigationStore {
       const latest = x.inv_id ? mapInvestigation({
         id: x.inv_id, incident_id: x.inv_incident_id, job_id: x.inv_job_id, status: x.inv_status, trigger: x.inv_trigger,
         model: x.inv_model, started_at: x.inv_started_at, finished_at: x.inv_finished_at, tool_calls: x.inv_tool_calls,
-        cancel_requested: x.inv_cancel_requested, error: x.inv_error,
+        cancel_requested: x.inv_cancel_requested, error: x.inv_error, follows_investigation_id: x.inv_follows_investigation_id,
       }) : null;
       let latest_report: IncidentSummary['latest_report'] = null;
       if (latest && latest.status !== 'running' && x.rep_id) {
         const parsed = ReportApi.safeParse(x.rep_report);
         latest_report = {
-          validation: x.rep_validation, repair_attempted: x.rep_repair_attempted,
+          validation: x.rep_validation, repair_attempted: x.rep_repair_attempted, report_parsed: parsed.success,
           top_hypothesis: parsed.success ? (parsed.data.hypotheses[0] ?? null) : null,
         };
       }
@@ -105,7 +106,7 @@ export class PgInvestigationStore implements InvestigationStore {
   }
 
   async listInvestigations(incidentId: string): Promise<InvestigationRow[]> {
-    const r = await this.pool.query('SELECT * FROM investigations WHERE incident_id = $1 ORDER BY started_at, id', [incidentId]);
+    const r = await this.pool.query('SELECT * FROM investigations WHERE incident_id = $1 ORDER BY started_at DESC, id DESC', [incidentId]);
     return r.rows.map(mapInvestigation);
   }
 

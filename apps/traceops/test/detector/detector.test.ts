@@ -139,7 +139,7 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       });
       expect(orig!.first_started_at).toBe(iso(0));
       // detection.md §6: windows follow the current episode, not the quiet gap
-      expect(deriveWindows(list[0]!.started_at, iso(12)).incident.start).toBe(new Date(T0 + 10 * 15_000 - 120_000).toISOString());
+      expect(deriveWindows(list[0]!, iso(12)).incident.start).toBe(new Date(T0 + 10 * 15_000 - 120_000).toISOString());
       expect((await jobs()).map((j) => j.idempotency_key)).toEqual([`incident:${orig!.id}:auto`, `incident:${orig!.id}:reopen:1`]);
     });
 
