@@ -10,3 +10,4 @@ Hard stop: 23:00 IST no new work; no test runs after 23:15.
 ## Log
 - 0: started 14:4x IST. J not merged and no stored run has two investigations, so seed is the fallback.
 - 1: `seed-followup.ts` (two pairs via the real investigate() pipeline: REVISED db_pool→cpu_saturation, AGREES db_pool→db_pool), `seed-s1.ts` exports `run` etc. with options, dev-server honours `TRACEOPS_DEV_PORT` (use 4100). 4 API tests; the validator passed the cpu_saturation follow-up. Categories are seed data only.
+- 2: `reportUnreadable` = !report_parsed (heuristic dropped); list test covers unparseable-but-passed and parseable-but-failed with zero hypotheses.
