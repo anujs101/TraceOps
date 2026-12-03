@@ -16,6 +16,7 @@ import { Card } from '../ui/Card.tsx';
 import { TopBar } from '../ui/Shell.tsx';
 import { ApiProblem, NotFound, Skeleton } from '../ui/States.tsx';
 import { TimeRuler } from '../ui/TimeRuler.tsx';
+import { triggerLabel } from '../lib/triggers.ts';
 
 type Data = { inv: InvestigationRow; incident: Incident | null; evidence: Evidence[]; report: ReportRow | null; calls: LlmCall[] };
 
@@ -109,7 +110,7 @@ function InvestigationActions({ inv, incident, api, onChange }: { inv: Investiga
     <div className="meta" aria-label="Investigation">
       {incident && <Severity value={incident.severity} />}
       <Status value={inv.status} />
-      <span className="meta-quiet">{inv.trigger === 'auto' ? 'Automatic' : 'Manual'}</span>
+      <span className="meta-quiet" data-testid="inv-trigger">{triggerLabel(inv.trigger)}</span>
       {inv.status === 'running' && (
         <button type="button" className="btn btn-quiet" onClick={cancel} disabled={inv.cancel_requested}>
           {inv.cancel_requested ? 'Cancelling…' : 'Cancel investigation'}

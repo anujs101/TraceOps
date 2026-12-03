@@ -77,4 +77,51 @@ describe('incident page: conclusion', () => {
     expect(within(card).getByTestId('conclusion-category').textContent).toBe('Connection pool exhaustion');
     expect(banner()).toBeNull();
   });
+
+  it('the banner says "after recovery" only when a follow-up concludes; a manual re-run that revises says "Revised:"', async () => {
+    const cpuOk = (await store.getReport(RV.followup))!;
+    const fu = (await store.getInvestigation(AG.followup))!;
+    store.putInvestigation({ ...fu, trigger: 'manual', follows_investigation_id: null });
+    store.reports.set(AG.followup, { ...cpuOk, investigation_id: AG.followup });
+    await open(AG.incident);
+    expect(banner()!.textContent).toBe('Revised: Connection pool exhaustion → CPU saturation');
+  });
+
+  it('a validated report with no hypotheses concludes as "No hypothesis", not unreadable, and a change to it is a revision', async () => {
+    const cpuOk = (await store.getReport(RV.followup))!;
+    store.reports.set(RV.followup, { ...cpuOk, report: { ...(cpuOk.report as object), hypotheses: [] } });
+    const card = await open(RV.incident);
+    expect(within(card).getByTestId('conclusion-category').textContent).toBe('No hypothesis');
+    expect(card.textContent).not.toMatch(/unreadable/i);
+    expect(banner()!.textContent).toBe('Revised after recovery: Connection pool exhaustion → No hypothesis');
+  });
+
+  it('an unparseable concluding report says "Report unreadable" and shows no banner', async () => {
+    const cpuOk = (await store.getReport(RV.followup))!;
+    store.reports.set(RV.followup, { ...cpuOk, report: { garbage: true } });
+    const card = await open(RV.incident);
+    expect(card.textContent).toMatch(/Report unreadable/);
+    expect(banner()).toBeNull();
+  });
+
+  it('only completed investigations count: a failed investigation that has a report does not conclude', async () => {
+    store.putInvestigation({ ...(await store.getInvestigation(RV.followup))!, status: 'failed', error: 'worker_lost' });
+    const card = await open(RV.incident);
+    expect(within(card).getByTestId('conclusion-category').textContent).toBe('Connection pool exhaustion');
+    expect(banner()).toBeNull();
+  });
+
+  it('an unknown trigger value does not crash the page; it is shown as-is', async () => {
+    store.putInvestigation({ ...(await store.getInvestigation(RV.followup))!, trigger: 'future' as never });
+    await open(RV.incident);
+    expect(screen.getByTestId(`trigger-${RV.followup}`).textContent).toBe('future');
+  });
+});
+
+describe('investigation page: trigger label', () => {
+  it('a follow-up investigation is labelled "Follow-up after resolution", not "Manual"', async () => {
+    window.location.hash = `#/investigations/${RV.followup}`;
+    render(<App api={apiOver(store)} />);
+    expect((await screen.findByTestId('inv-trigger')).textContent).toBe('Follow-up after resolution');
+  });
 });

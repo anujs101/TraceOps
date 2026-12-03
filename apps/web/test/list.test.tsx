@@ -50,7 +50,7 @@ function counted() {
 }
 
 describe('incident list (summary endpoint)', () => {
-  it('renders every row when one report is malformed; only that row says "report unreadable"', async () => {
+  it('renders every row when one report is malformed; that row says "report unreadable" and a good row does not', async () => {
     window.location.hash = '#/';
     render(<App api={apiOver(store)} />);
     const bad = await screen.findByTestId(`inc-${BAD_INCIDENT}`);

@@ -1,7 +1,9 @@
 /**
  * DEV ONLY: the read API on port 4000 over an in-memory store seeded from the
- * S1 fixtures (no Postgres, no Groq, no network calls).
+ * S1 fixtures and the v1.8 follow-up pairs (no Postgres, no Groq, no network calls).
  *   npx tsx apps/traceops/src/api/dev-server.ts
+ * TRACEOPS_DEV_PORT overrides the port for this dev server only (e.g. 4100 next to a real API);
+ * it is not a runtime setting of the app (environment.md §4 is unchanged).
  */
 import { PORTS } from '@traceops/contracts';
 import { MemoryStore } from './memory-store.ts';
