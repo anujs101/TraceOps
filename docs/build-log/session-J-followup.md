@@ -62,3 +62,8 @@ Added `test/investigator/prompt-snapshot.test.ts` with 4 snapshots: `buildSystem
   - the baseline wording changes only when resolved
 - The step-1 snapshots, taken on main, still pass unchanged: the `.snap` file is untouched (`git status` shows no snapshot diff).
 - Full app suite: 643 passed. Typecheck exit 0.
+
+## Step 6: close-out (14:50)
+- `/verify`: typecheck clean in all 4 workspaces. Tests: contracts 139/139, demo-service 16/16, app 643/643, web 67/67, 0 skipped. VERIFIED.
+- `/contract-check`: CONTRACTS UNCHANGED.
+- Handoff written to `docs/handoff/session-J-followup.md`. It lists the runner §5.6, the live S2 run, and the known-gaps entry, which the main session has to add.
