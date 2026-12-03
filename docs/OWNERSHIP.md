@@ -18,6 +18,9 @@ Enforced by `.claude/hooks/guard-paths.sh` on every Edit/Write. The hook parses 
 | `session/G-core` | G: detector, queue, db, app wiring (close-out, Opus) | `apps/traceops/src/detector/` `apps/traceops/src/queue/` `apps/traceops/src/db/` `apps/traceops/src/app/` `apps/traceops/test/detector/` `apps/traceops/test/queue/` `apps/traceops/test/db/` `apps/traceops/test/app/` `apps/demo-service/scripts/run-scenario.ts` `apps/traceops/package.json` |
 | `session/H-tools-report` | H: tools, report generation, prompt (close-out, Sonnet) | `apps/traceops/src/tools/` `apps/traceops/src/report/` `apps/traceops/src/investigator/prompt.ts` `apps/traceops/test/tools/` `apps/traceops/test/report/` `apps/traceops/test/investigator/` `apps/traceops/package.json` |
 | `session/I-ui-api` | I: read API + web UI (close-out, Sonnet) | `apps/traceops/src/api/` `apps/traceops/test/api/` `apps/web/` |
+| `session/M-measure` | M: onset + resolution measurement, no LLM (phase 2, Sonnet) | `apps/demo-service/src/otel.ts` `apps/demo-service/scripts/measure/` `apps/demo-service/scripts/run-scenario.ts` `apps/demo-service/package.json` `docs/runs/` |
+| `session/J-followup` | J: follow-up investigation, runner protocol (phase 2, Opus) | `apps/traceops/src/detector/` `apps/traceops/src/queue/` `apps/traceops/src/db/` `apps/traceops/src/app/` `apps/traceops/test/detector/` `apps/traceops/test/queue/` `apps/traceops/test/db/` `apps/traceops/test/app/` `apps/traceops/src/investigator/prompt.ts` `apps/traceops/test/investigator/` `apps/demo-service/scripts/run-scenario.ts` `apps/traceops/package.json` |
+| `session/K-ui` | K: follow-up in API + UI (phase 2, Sonnet) | `apps/traceops/src/api/` `apps/traceops/test/api/` `apps/web/` |
 
 **Every session branch** may also write `docs/proposals/`, `docs/build-log/` and `docs/handoff/`.
 
@@ -32,3 +35,11 @@ C → B → A → D → E. Run `contract-guardian` and `/code-review` on each br
 
 ## Merge order (close-out, v1.7)
 Contracts v1.7 → G → H → I, then README + CI on main. G, H and I branch from main after v1.7. Specs: `docs/specs/G-core.md`, `H-tools-report.md`, `I-ui-api.md`.
+
+## Merge order (phase 2, v1.8)
+Contracts v1.8 (merged `a63572a`) → M → J → K → the phase 2 eval on main (`docs/runs/EVAL-phase2.md`, pre-registered in `bb96578`).
+- M runs its measurement matrix unattended overnight, with nothing else running on the machine.
+- J and K build only after M has finished, or on another day.
+- J branches after M merges. K branches after J merges.
+- M's `run-scenario.ts` change is limited to the `DROP_S` env (spec M §2); J then owns the runner. M's `docs/runs/` ownership covers its measurement output only. Never edit the pre-registration section of `EVAL-phase2.md`.
+- Specs: `docs/specs/M-measure.md`, `J-followup.md`, `K-ui.md`.
