@@ -1,0 +1,26 @@
+{
+  "scenario": "S1",
+  "times": {
+    "tBaselineStart": "2026-12-03T22:14:20.000Z",
+    "tDeploy": "2026-12-03T22:21:20.000Z",
+    "tDrop": "2026-12-03T22:26:20.000Z",
+    "tEnd": "2026-12-03T22:34:20.000Z"
+  },
+  "summary": {
+    "baseline_clean": true,
+    "latency_alert_fired": true,
+    "pool_used_max": 10,
+    "pool_max": 10,
+    "pool_used_at_max_seconds": 210,
+    "pool_timeouts_increase": 8972.071808534654,
+    "eventloop_utilization_max": 0.08890913522612173,
+    "pool_used_after_load_drop": 10,
+    "resolved_under_fault": null
+  },
+  "verdict": {
+    "valid": true,
+    "reasons": []
+  },
+  "otel_export_interval_ms": 1000,
+  "drop_s": 480
+}

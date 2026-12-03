@@ -1,0 +1,188 @@
+{
+  "scenario": "S2",
+  "interval_s": 1,
+  "times": {
+    "tBaselineStart": "2026-12-03T21:48:02.000Z",
+    "tDeploy": "2026-12-03T21:55:02.000Z",
+    "tDrop": "2026-12-03T21:58:48.000Z",
+    "tEnd": "2026-12-03T22:06:48.000Z"
+  },
+  "onset_rules_note": "sigma: first sample >= deploy above baseline mean + k·σ (baseline = samples before the deploy); floor: first sample >= floor",
+  "onsets": {
+    "eventloop_utilization": {
+      "t": 1796334904,
+      "value": 0.9644997756684965,
+      "threshold": 0.09169197024615638,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 418,
+        "mean": 0.05952671921558117,
+        "sd": 0.010721750343525072
+      }
+    },
+    "pool_used": {
+      "t": 1796334904,
+      "value": 10,
+      "threshold": 5,
+      "rule": {
+        "kind": "floor",
+        "floor": 5
+      },
+      "baseline": null
+    },
+    "pool_pending": {
+      "t": 1796334904,
+      "value": 1,
+      "threshold": 1,
+      "rule": {
+        "kind": "floor",
+        "floor": 1
+      },
+      "baseline": null
+    },
+    "eventloop_delay_p99": {
+      "t": 1796334904,
+      "value": 0.127139839,
+      "threshold": 0.015082977204995164,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 418,
+        "mean": 0.012729955440191386,
+        "sd": 0.000784340588267926
+      }
+    },
+    "latency_p95@rate1m": {
+      "t": 1796334906,
+      "value": 0.01709531335291501,
+      "threshold": 0.00923752863057525,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 417,
+        "mean": 0.008656717989287539,
+        "sd": 0.00019360354709590383
+      }
+    },
+    "latency_p95@rate10s": {
+      "t": 1796334906,
+      "value": 0.472697311849293,
+      "threshold": 0.009591864892235772,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 417,
+        "mean": 0.008600029307447094,
+        "sd": 0.00033061186159622576
+      }
+    },
+    "pool_wait_p95@rate1m": {
+      "t": 1796334906,
+      "value": 0.0009610433780137063,
+      "threshold": 0.0009547390175254831,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 417,
+        "mean": 0.0009520938072648683,
+        "sd": 8.817367535382801e-7
+      }
+    },
+    "pool_wait_p95@rate10s": {
+      "t": 1796334906,
+      "value": 0.021114279477715596,
+      "threshold": 0.0009594364536741379,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 417,
+        "mean": 0.0009520512916391132,
+        "sd": 0.0000024617206783415727
+      }
+    },
+    "db_operation_p95@rate1m": {
+      "t": 1796334906,
+      "value": 0.004930343806005593,
+      "threshold": 0.004776415130948639,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 417,
+        "mean": 0.004738212288166127,
+        "sd": 0.000012734280927504169
+      }
+    },
+    "db_operation_p95@rate10s": {
+      "t": 1796334906,
+      "value": 0.0911779331194429,
+      "threshold": 0.00482635470494454,
+      "rule": {
+        "kind": "sigma",
+        "k": 3
+      },
+      "baseline": {
+        "n": 417,
+        "mean": 0.004737877054519909,
+        "sd": 0.000029492550141543596
+      }
+    }
+  },
+  "leads": {
+    "elu_vs_pool_used": {
+      "lead_s": 0,
+      "lead_intervals": 0,
+      "elu_minus_other_s": 0
+    },
+    "elu_vs_pool_pending": {
+      "lead_s": 0,
+      "lead_intervals": 0,
+      "elu_minus_other_s": 0
+    }
+  },
+  "sample_spacing": {
+    "baseline": {
+      "n_gaps": 418,
+      "median_s": 1.000999927520752,
+      "p95_s": 1.002000093460083,
+      "max_s": 1.0090000629425049
+    },
+    "saturation": {
+      "n_gaps": 191,
+      "median_s": 1.1389999389648438,
+      "p95_s": 1.3959999084472656,
+      "max_s": 1.6279997825622559
+    }
+  },
+  "replay": {
+    "detected_at": "2026-12-03T21:55:47.000Z",
+    "resolved_at": "2026-12-03T22:00:47.000Z",
+    "drop_to_resolved_s": 119
+  },
+  "sample_counts": {
+    "eventloop_utilization": 1140,
+    "pool_used": 1140,
+    "pool_pending": 1140,
+    "eventloop_delay_p99": 1140,
+    "latency_p95@rate1m": 1139,
+    "latency_p95@rate10s": 1133,
+    "pool_wait_p95@rate1m": 1139,
+    "pool_wait_p95@rate10s": 1133,
+    "db_operation_p95@rate1m": 1139,
+    "db_operation_p95@rate10s": 1133
+  }
+}

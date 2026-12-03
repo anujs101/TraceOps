@@ -27,3 +27,9 @@ Branch `session/M-measure`. Plan approved with changes: drop-cap check is S2 onl
 - Recovery between runs: healthy FAULT=none instance at 6 rps for 120 s (`RECOVER_S`), then stopped; the runner's own 5 min cool-down follows in the next run. No TraceOps app, so no wait-resolve.
 - Verified: `zsh -n`, and `--dry-run` of two runs (stub summaries, directory layout, no live calls). The live path is exercised only by the matrix itself.
 - Note: machine load average was ~5 during step 5 (other work is running); the matrix needs it quiet.
+
+## Phase B: matrix (run 2026-12-03 19:37 → 23:04 UTC, 8 runs, none aborted)
+- Started on "start matrix" with `caffeinate -i run-matrix.sh`; VS Code and a macOS VM were open (load ≈ 3 for runs 1–3), recorded per run.
+- Result: ELU leads `pool_used` by 1, 0, 0 intervals at 1000 ms (control 0, 0, 0) → decision rule fails → "measured, not distinguishable". The optional S2:2000 run was not triggered (cost and v1.7 validity fine) and could not change the outcome.
+- S2 drop → resolve: 104, 104, 105, 14, 120, 119 s (cap 480 s, none exceeded, so no drop-cap proposal). Run 4's 14 s is not drop-driven: latency p95 fell below 1.0 s 31 s before the drop under full load. S1 did not resolve in either run.
+- Committed `docs/runs/MEASURE.md` and the run data except each run's `app.log` / `recover-app.log` (57 MB total, left on disk).
