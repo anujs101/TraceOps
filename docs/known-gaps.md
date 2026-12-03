@@ -82,4 +82,14 @@ G, H and I are merged and verified on main: `/verify` typecheck clean x4, contra
   - Both are left alone because the initial prompt and the tool schemas must stay byte-identical for the paired phase 2 eval (`docs/runs/EVAL-phase2.md`). Proposal after the eval.
 - **[J, fixed in `2ff69d5`] `supersedeJob` was not tied to the claim.** It now writes only for `status='running' AND attempts=$n`, like the queue's other job writes.
 - **[J, deferred] Runner §5.6 and the live S2 run** wait for session M's merge. Until then, `main`'s runner cannot produce `resolved_under_fault`, so every S2 run is scenario-invalid under v1.8.
-- **Until K merges, the web UI shows follow-up investigations as "manual"**: `IncidentPage.tsx` and `InvestigationPage.tsx` map anything other than `auto` to manual.
+- **RESOLVED by the K merge (`9053063`):** follow-up investigations were labelled "manual" in the web UI.
+
+## Added after the K merge (phase 2, 2026-12-03, `9053063`)
+- **[K, /code-review] The incident list shows the latest report, not the conclusion.**
+  - The summary seam carries only `latest_report`, so after a failed follow-up the list row shows that report (e.g. CPU saturation / failed), while the incident page's Conclusion card shows the validated initial report.
+  - Fixing it needs a seam field (`IncidentSummary.conclusion`, or a server-side `pickConclusion`). Proposal after the eval.
+- **[K] The live-run screenshot is not done.** `docs/assets/phase2-followup.png` (spec K §6) waits for J's runner (§5.6) and J's live S2 run.
+  - The two committed screenshots (`docs/assets/phase2-followup-seed.png`, `…-agrees-seed.png`) are dev **seed** data and carry no mark inside the image.
+  - The "revised" seed pair puts a validated `cpu_saturation` follow-up over S1 fixtures. It is illustrative only, and S1 grading would call it misattributed.
+- **[K] `TRACEOPS_DEV_PORT`** sets the port of the dev fixture server (`src/api/dev-server.ts`) only. It is not an app setting, and `environment.md` §4 is unchanged.
+- **[K] `docs/assets/` is not in K's OWNERSHIP row**, although spec K §6 tells K to write there. The seed screenshots were committed from the K worktree. Add `docs/assets/` to the session row in the next ownership update.

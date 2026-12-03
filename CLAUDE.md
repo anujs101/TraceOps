@@ -19,7 +19,7 @@ Read first: `docs/contracts/README.md` (what is frozen and verified), then your 
 
 ## Commands (run from the repo root)
 ```bash
-npm test                 # all workspaces (baseline: contracts 139, demo-service 16, app 644, web 67)
+npm test                 # all workspaces (baseline: contracts 139, demo-service 16, app 648, web 80)
 npm run typecheck        # all workspaces
 npm test -w @traceops/app        # one workspace
 ```
