@@ -123,6 +123,18 @@ describe('GET /api/incidents/summary (v1.7)', () => {
   });
 });
 
+describe('v1.8 seam: listInvestigations newest first', () => {
+  it('orders by started_at DESC, then id DESC on a tie (same order as the Pg store)', async () => {
+    const s = new MemoryStore();
+    const row = (id: string, started_at: string) => ({ id, incident_id: S1_INCIDENT.id, job_id: null, status: 'completed' as const, trigger: 'auto' as const,
+      follows_investigation_id: null, model: 'm', started_at, finished_at: null, tool_calls: 0, cancel_requested: false, error: null });
+    s.putInvestigation(row('00000000-0000-4000-8000-00000000000a', '2026-12-03T10:00:00.000Z'));
+    s.putInvestigation(row('00000000-0000-4000-8000-00000000000c', '2026-12-03T10:00:00.000Z'));
+    s.putInvestigation(row('00000000-0000-4000-8000-00000000000b', '2026-12-03T10:05:00.000Z'));
+    expect((await s.listInvestigations(S1_INCIDENT.id)).map((r) => r.id.slice(-1))).toEqual(['b', 'c', 'a']);
+  });
+});
+
 describe('POST endpoints', () => {
   it('rerun enqueues a manual job with the contract idempotency key', async () => {
     const r = await post(`/api/incidents/${S1_INCIDENT.id}/rerun`);

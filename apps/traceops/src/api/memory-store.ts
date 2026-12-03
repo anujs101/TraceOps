@@ -46,7 +46,7 @@ export class MemoryStore implements InvestigationStore {
   }
   async getIncident(id: string) { return this.incidents.get(id) ?? null; }
   async listInvestigations(incidentId: string) {
-    return [...this.investigations.values()].filter((r) => r.incident_id === incidentId).sort((a, b) => b.started_at.localeCompare(a.started_at));
+    return [...this.investigations.values()].filter((r) => r.incident_id === incidentId).sort((a, b) => b.started_at.localeCompare(a.started_at) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0)); // v1.8: started_at DESC, id DESC
   }
   async getInvestigation(id: string) { return this.investigations.get(id) ?? null; }
   async listEvidence(investigationId: string) { return [...(this.evidence.get(investigationId) ?? [])]; }

@@ -33,7 +33,7 @@ Only these changed relative to frozen v1 (`05cad4a`). Everything else is identic
    - follow-ups graded separately
    - `pickConclusion`
 5. **`IncidentSummary.latest_report.report_parsed`** (`seams.ts`; `docs/proposals/summary-report-parsed-flag.md`). Both stores set it in this commit. The UI change is session K's.
-6. **`listInvestigations` is newest first** (`seams.ts`). The Pg store's `ORDER BY` is changed in this commit. The memory store already complied.
+6. **`listInvestigations` is newest first** (`seams.ts`). The Pg store's `ORDER BY` is changed in this commit, and the memory store gains the `id DESC` tie-break.
 7. **`log_volume` boundary wording** (`tools.md` §6; `docs/proposals/tools-log-volume-boundary.md`, option C): `sum` counts `(start − step_s, end]`. Docs only.
 
 Not in v1.8: finer metric resolution. It waits on session M's measurement and its decision rule. If it passes, it becomes v1.9 with a fixture recapture.
