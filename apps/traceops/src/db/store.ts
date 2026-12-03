@@ -187,12 +187,37 @@ export class PgInvestigationStore implements InvestigationStore {
   // ── beyond the seam: what the worker and the LLM recorder need ──────────────
 
   /** One investigations row per attempt or run (persistence.md §1). */
-  async createInvestigation(i: { incidentId: string; jobId: string | null; trigger: 'auto' | 'manual'; model: string; startedAt?: string }): Promise<InvestigationRow> {
+  async createInvestigation(i: {
+    incidentId: string; jobId: string | null; trigger: InvestigationRow['trigger']; model: string; startedAt?: string;
+    /** v1.8: only for trigger 'followup' (the DB CHECK rejects it otherwise). */
+    followsInvestigationId?: string | null;
+  }): Promise<InvestigationRow> {
     const r = await this.pool.query(
-      `INSERT INTO investigations (id, incident_id, job_id, status, "trigger", model, started_at)
-       VALUES ($1,$2,$3,'running',$4,$5,$6) RETURNING *`,
-      [randomUUID(), i.incidentId, i.jobId, i.trigger, i.model, i.startedAt ?? new Date().toISOString()]);
+      `INSERT INTO investigations (id, incident_id, job_id, status, "trigger", model, started_at, follows_investigation_id)
+       VALUES ($1,$2,$3,'running',$4,$5,$6,$7) RETURNING *`,
+      [randomUUID(), i.incidentId, i.jobId, i.trigger, i.model, i.startedAt ?? new Date().toISOString(), i.followsInvestigationId ?? null]);
     return mapInvestigation(r.rows[0]);
+  }
+
+  /**
+   * v1.8 (persistence.md §1): the parent of a follow-up = the newest `completed` investigation of
+   * the same episode (`started_at ≥ incidents.started_at`), or null. Read at claim time: if the
+   * episode's initial investigation is still running then, the follow-up runs unlinked.
+   */
+  async newestCompletedInEpisode(incidentId: string, episodeStartedAt: string): Promise<string | null> {
+    const r = await this.pool.query(
+      `SELECT id FROM investigations
+        WHERE incident_id = $1 AND status = 'completed' AND started_at >= $2::timestamptz
+        ORDER BY started_at DESC, id DESC LIMIT 1`, [incidentId, episodeStartedAt]);
+    return r.rows[0]?.id ?? null;
+  }
+
+  /**
+   * v1.8 (detection.md §4): a stale follow-up. Records the reason; the worker then completes the
+   * job (`done`), and completeJob leaves last_error as written.
+   */
+  async supersedeJob(jobId: string): Promise<void> {
+    await this.pool.query(`UPDATE investigation_jobs SET last_error = 'superseded_by_reopen', updated_at = now() WHERE id = $1`, [jobId]);
   }
 
   async finishInvestigation(id: string, f: { status: 'completed' | 'failed' | 'cancelled'; toolCalls: number; error: string | null }): Promise<void> {

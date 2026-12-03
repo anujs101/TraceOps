@@ -25,3 +25,14 @@ Added `test/investigator/prompt-snapshot.test.ts` with 4 snapshots: `buildSystem
   - the reopen → `:followup:1` path
 - 5 older tests assert the exact job list, so they now also expect the v1.8 `:followup:<n>` job. Only those expectations changed, nothing else in the tests.
 - Detector + queue: 103/103 pass.
+- Unrelated flake: one full-suite run (14:47) failed `handler.test.ts` › "a lease lost mid-handler…". It hit its 3000 ms wait cap for the heartbeat abort under parallel load. Re-runs: 3/3 green in isolation, and 2/2 full-suite runs at 628/628. The flake was already there, and step 2 touches nothing on that path.
+
+## Step 3: store (14:47)
+- `createInvestigation` takes `trigger: InvestigationRow['trigger']` and `followsInvestigationId`.
+- New `newestCompletedInEpisode(incidentId, episodeStartedAt)`: completed, `started_at ≥` the episode start, ordered `started_at DESC, id DESC`.
+- New `supersedeJob(jobId)`: sets `last_error = 'superseded_by_reopen'`. `completeJob` leaves `last_error` as is.
+- **Red→green:** 5 new DB tests failed before the change (`5 failed | 24 passed`, and the typecheck hook was red), then 29/29 passed after it. They cover:
+  - newest completed wins over newer failed, cancelled or running ones
+  - NULL when the initial investigation failed or is still running
+  - a previous-episode investigation (including one 1 ms before the episode start) or one from another incident is never chosen, and `started_at` equal to the episode start counts
+  - `supersedeJob` + done keeps the reason
