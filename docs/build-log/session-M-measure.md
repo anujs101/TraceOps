@@ -20,3 +20,10 @@ Branch `session/M-measure`. Plan approved with changes: drop-cap check is S2 onl
 ## Step 4: cost capture
 - `scripts/measure/cost.sh <out.jsonl> [interval_s]`: JSONL every 10 s: head series, samples appended, lgtm CPU/mem, demo-service CPU/RSS.
 - Finding: this stack does not scrape Prometheus' own metrics, so `prometheus_tsdb_head_samples_appended_total` is not queryable through `/api/v1/query`. It is read from Prometheus' own `/metrics` endpoint instead (same counter); the rate is derived from consecutive lines. Smoke-tested: 2 lines in 8 s at a 3 s interval; `zsh -n` clean.
+
+## Step 5: matrix driver
+- `scripts/measure/run-matrix.sh [--dry-run] [S1|S2:<ms> ...]`. Default 8 runs: S2:5000 ×3, S2:1000 ×3, S1:1000 ×2; the optional S2:2000 is run explicitly (`MEASURE_DIR` + `START_N` to append into the same dir). Per run it writes `docs/runs/measure-<UTC>/<n>-<S>-<ms>/` with summary, app log, scenario output, cost, series, analysis, gate (v1.8 as printed + v1.7 conditions) and meta (with `uptime`).
+- Aborts only on infrastructure: not exactly lgtm + Postgres up, Prometheus unreachable, :4000/:8080 busy, runner produced no summary. S2 not resolved within 480 s and S1 outcomes are logged and the matrix continues.
+- Recovery between runs: healthy FAULT=none instance at 6 rps for 120 s (`RECOVER_S`), then stopped; the runner's own 5 min cool-down follows in the next run. No TraceOps app, so no wait-resolve.
+- Verified: `zsh -n`, and `--dry-run` of two runs (stub summaries, directory layout, no live calls). The live path is exercised only by the matrix itself.
+- Note: machine load average was ~5 during step 5 (other work is running); the matrix needs it quiet.
