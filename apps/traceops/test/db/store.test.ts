@@ -235,10 +235,22 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       const jobId = randomUUID();
       await db.pool.query(`INSERT INTO investigation_jobs (id, incident_id, idempotency_key, status, attempts) VALUES ($1,$2,$3,'running',1)`,
         [jobId, incidentId, `incident:${incidentId}:followup:0`]);
-      await store.supersedeJob(jobId);
+      expect(await store.supersedeJob(jobId, 1)).toBe(true);
       await db.pool.query(`UPDATE investigation_jobs SET status = 'done' WHERE id = $1`, [jobId]);
       expect((await db.pool.query('SELECT status, last_error FROM investigation_jobs WHERE id = $1', [jobId])).rows[0])
         .toEqual({ status: 'done', last_error: 'superseded_by_reopen' });
+    });
+
+    it('supersedeJob is tied to the claim: a stale attempt cannot overwrite the reclaimer\'s last_error', async () => {
+      const incidentId = await seedIncident(db.pool);
+      const jobId = randomUUID();
+      // reclaimed: attempts is now 2 and the new owner recorded a real failure reason
+      await db.pool.query(`INSERT INTO investigation_jobs (id, incident_id, idempotency_key, status, attempts, last_error) VALUES ($1,$2,$3,'running',2,'boom')`,
+        [jobId, incidentId, `incident:${incidentId}:followup:0`]);
+      expect(await store.supersedeJob(jobId, 1)).toBe(false); // the attempt-1 worker lost its lease
+      expect((await db.pool.query('SELECT last_error FROM investigation_jobs WHERE id = $1', [jobId])).rows[0].last_error).toBe('boom');
+      await db.pool.query(`UPDATE investigation_jobs SET status = 'done' WHERE id = $1`, [jobId]);
+      expect(await store.supersedeJob(jobId, 2)).toBe(false); // not running any more
     });
   });
 

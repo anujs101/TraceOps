@@ -34,7 +34,7 @@ export type HandlerStore = LlmCallSink & {
   getInvestigation(id: string): Promise<InvestigationRow | null>;
   createInvestigation(i: { incidentId: string; jobId: string | null; trigger: InvestigationRow['trigger']; model: string; startedAt?: string; followsInvestigationId?: string | null }): Promise<InvestigationRow>;
   newestCompletedInEpisode(incidentId: string, episodeStartedAt: string): Promise<string | null>;
-  supersedeJob(jobId: string): Promise<void>;
+  supersedeJob(jobId: string, attempts: number): Promise<boolean>;
   finishInvestigation(id: string, f: { status: 'completed' | 'failed' | 'cancelled'; toolCalls: number; error: string | null }): Promise<void>;
   evidenceSink(investigationId: string): EvidenceSink;
   reportSink(investigationId: string): { save(row: ReportRow): Promise<void> };
@@ -119,7 +119,7 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
     if (trigger === 'followup') {
       const episode = followupEpisode(job.idempotency_key);
       if (incident.reopen_count !== episode) {
-        await d.store.supersedeJob(job.id);
+        if (!(await d.store.supersedeJob(job.id, job.attempts))) { log('warn', 'lease lost: superseded_by_reopen not written', { job: job.id }); return; }
         log('info', 'follow-up superseded by a reopen; no investigation', { job: job.id, incident: incident.id, job_episode: episode, reopen_count: incident.reopen_count });
         return;
       }

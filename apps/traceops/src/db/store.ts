@@ -216,8 +216,13 @@ export class PgInvestigationStore implements InvestigationStore {
    * v1.8 (detection.md §4): a stale follow-up. Records the reason; the worker then completes the
    * job (`done`), and completeJob leaves last_error as written.
    */
-  async supersedeJob(jobId: string): Promise<void> {
-    await this.pool.query(`UPDATE investigation_jobs SET last_error = 'superseded_by_reopen', updated_at = now() WHERE id = $1`, [jobId]);
+  async supersedeJob(jobId: string, attempts: number): Promise<boolean> {
+    // tied to the claim, like every job write in queue.ts: a worker that lost its lease cannot
+    // overwrite the reclaimer's last_error
+    const r = await this.pool.query(
+      `UPDATE investigation_jobs SET last_error = 'superseded_by_reopen', updated_at = now()
+       WHERE id = $1 AND status = 'running' AND attempts = $2`, [jobId, attempts]);
+    return (r.rowCount ?? 0) > 0;
   }
 
   async finishInvestigation(id: string, f: { status: 'completed' | 'failed' | 'cancelled'; toolCalls: number; error: string | null }): Promise<void> {
