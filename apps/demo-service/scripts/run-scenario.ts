@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderPromql, scenarioValid, SERVICE, type MetricName, type Scenario, type SignalSummary } from '@traceops/contracts';
 import { startLoad, type LoadHandle } from '../load/load';
+import { parseDropS, parseExportIntervalMs } from './measure/knobs';
 
 // ---- numbers taken from the contracts (do not tune here) ----
 // scenario-db-pool.md: baseline >= 90 s. 90 s is too short for the investigator's derived baseline window
@@ -30,7 +31,7 @@ const BASELINE_S = 420;
 const LOAD_RPS = 30;
 const LOW_STOCK_SHARE = 0.02;
 const DROP_RPS = 6;
-const DROP_S = 60; // >= 60 s
+const DROP_S = parseDropS(process.env.DROP_S); // >= 60 s; default 60 (v1.7); the env is for measurement runs (spec M)
 const AFTER_ALERT_S = 180; // "until the incident is detected, plus 3 min"
 const COOLDOWN_S = 300; // ">= 5 min between scenario runs that reuse service_name"
 const ALERT = { threshold: 1.0, fireAfter: 2, intervalS: 15 }; // detection.md rules.yaml: http-latency-p95
@@ -208,7 +209,7 @@ async function main() {
     };
     const verdict = scenarioValid(scenario, summary);
     const times = { tBaselineStart: iso(tBaselineStart), tDeploy: iso(tDeploy), tDrop: iso(tDrop), tEnd: iso(tEnd) };
-    writeFileSync(paths.summary, JSON.stringify({ scenario, times, summary, verdict }, null, 2));
+    writeFileSync(paths.summary, JSON.stringify({ scenario, times, summary, verdict, otel_export_interval_ms: parseExportIntervalMs(process.env.OTEL_METRIC_EXPORT_INTERVAL_MS), drop_s: DROP_S }, null, 2));
     console.log(JSON.stringify({ scenario, times, summary }, null, 2));
     console.log(`scenarioValid('${scenario}') =>`, JSON.stringify(verdict));
     process.exitCode = verdict.valid ? 0 : 1;
