@@ -1,5 +1,7 @@
 # TraceOps
 
+[![CI](https://github.com/anujs101/TraceOps/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anujs101/TraceOps/actions/workflows/ci.yml)
+
 **An AI incident investigator that has to prove what it says.** TraceOps watches a service's metrics (Prometheus) and logs (Loki). When a symptom rule fires, it opens an incident and an LLM investigates it with four fixed query tools. The model's report must bind every claim and every number to telemetry our code actually queried. A deterministic validator then decides whether the report is proven. Reports that fail are stored and shown as **Unvalidated**, never silently fixed.
 
 **The test it is built around: cause vs. effect.** Two staged incidents look the same from the alert: p95 latency goes over 1 s and the database connection pool is full.
