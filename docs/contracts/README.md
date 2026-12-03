@@ -1,4 +1,4 @@
-# TraceOps MVP contracts — v1.7 (2026-11-22; v1.6 2026-11-20; v1.5 2026-11-19; v1.4 2026-11-19; v1.3 2026-11-19; v1.2 2026-11-19; v1.1 2026-11-18; v1 frozen 2026-11-17)
+# TraceOps MVP contracts — v1.8 (2026-12-03; v1.7 2026-11-22; v1.6 2026-11-20; v1.5 2026-11-19; v1.4 2026-11-19; v1.3 2026-11-19; v1.2 2026-11-19; v1.1 2026-11-18; v1 frozen 2026-11-17)
 
 These are the boundaries that let the demo-service and TraceOps be built **in parallel**. A build session may depend only on these files and on `@traceops/contracts`, never on another session's implementation.
 
@@ -20,6 +20,23 @@ Only these changed relative to frozen v1 (`05cad4a`). Everything else is identic
 - `environment.md` §4 and new §6: `LLM_PROVIDER`, `GROQ_*` variables, the provider interface, adapter requirements and error handling. `ANTHROPIC_API_KEY` is removed.
 - `tools.md` §1 and `evidence-and-report.md` §2: provider-neutral wording (Groq replaces the Claude `output_config` references).
 - `packages/contracts/src/llm.ts`: `LlmCall`, `LLM_ERROR_KINDS`, `LLM_DEFAULTS` (+ tests).
+
+## v1.8 amendments (2026-12-03): phase 2, follow-up investigation after resolution
+**Reason:** S2 failed attribution in 4 of 6 eval runs. Its discriminator, the pool recovering when load drops, arrives minutes after the initial investigation ends (`docs/known-gaps.md`, "Evaluation design (S2)"). Index and evidence: `docs/proposals/contracts-v1.8.md`. The success criterion was pre-registered before this commit in `docs/runs/EVAL-phase2.md`. Only these changed relative to v1.7:
+1. **Resolve enqueues a follow-up** (`detection.md` §4, `persistence.md` §2/§3): job key `incident:<id>:followup:<reopen_count>` in the resolve transaction. The follow-up never reads the earlier report. A stale one (the incident reopened first) ends `superseded_by_reopen` with no investigation. Implemented by session J.
+2. **`investigations.trigger` += `followup`, `follows_investigation_id`** (`persistence.md` §1, `seams.ts` `InvestigationRow`). Migration `003_v1_8.sql` (CHECK: only a follow-up has a parent). The stores read the column. Setting it at claim time is session J's job.
+3. **`deriveWindows(incident, investigationStart)`** (`detection.md` §6, `incident.ts`): the baseline length is anchored to `detected_at`. Initial investigations: under 1 s shorter. Follow-ups and late re-runs: the same baseline as the initial investigation. Every caller is updated in this commit.
+4. **Scenario protocol** (`scenario-db-pool.md`):
+   - drop until resolved (≤ 8 min, provisional until session M's measurement)
+   - a rollback step
+   - S2 gate: `resolved_under_fault` (a new `SignalSummary` field, `null` fails S2; the runner sets `null` until session J)
+   - follow-ups graded separately
+   - `pickConclusion`
+5. **`IncidentSummary.latest_report.report_parsed`** (`seams.ts`; `docs/proposals/summary-report-parsed-flag.md`). Both stores set it in this commit. The UI change is session K's.
+6. **`listInvestigations` is newest first** (`seams.ts`). The Pg store's `ORDER BY` is changed in this commit. The memory store already complied.
+7. **`log_volume` boundary wording** (`tools.md` §6; `docs/proposals/tools-log-volume-boundary.md`, option C): `sum` counts `(start − step_s, end]`. Docs only.
+
+Not in v1.8: finer metric resolution. It waits on session M's measurement and its decision rule. If it passes, it becomes v1.9 with a fixture recapture.
 
 ## v1.7 amendments (2026-11-22): post-submission close-out bundle
 **Reason:** every open gap that needed a frozen file, applied as one bundle so the close-out sessions G, H and I branch from one version. Index and evidence: `docs/proposals/contracts-v1.7.md`. Only these changed relative to v1.6:

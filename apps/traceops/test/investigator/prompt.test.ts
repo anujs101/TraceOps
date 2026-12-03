@@ -4,7 +4,7 @@ import { buildReportSystemPrompt, buildReportUserMessage, buildSystemPrompt, bui
 import { INVESTIGATION_START, S1_INCIDENT } from './fakes.ts';
 
 const sys = buildSystemPrompt(S1_INCIDENT, INVESTIGATION_START);
-const w = deriveWindows(S1_INCIDENT.started_at, INVESTIGATION_START);
+const w = deriveWindows(S1_INCIDENT, INVESTIGATION_START);
 
 describe('investigator system prompt (spec D §5.1)', () => {
   it('names all four tools', () => { for (const t of TOOL_NAMES) expect(sys).toContain(t); });

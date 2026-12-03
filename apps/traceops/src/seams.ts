@@ -78,7 +78,13 @@ export type InvestigationRow = {
   incident_id: string;
   job_id: string | null;
   status: 'running' | 'completed' | 'failed' | 'cancelled';
-  trigger: 'auto' | 'manual';
+  /** v1.8: `followup` = enqueued when the episode resolved (job key incident:<id>:followup:<reopen_count>). */
+  trigger: 'auto' | 'manual' | 'followup';
+  /**
+   * v1.8: for a follow-up, the newest completed investigation of the same episode at claim time
+   * (null if none, and for every other trigger). The follow-up never reads that investigation's report.
+   */
+  follows_investigation_id: string | null;
   model: string;
   started_at: string;
   finished_at: string | null;
@@ -89,8 +95,9 @@ export type InvestigationRow = {
 
 /**
  * v1.7: one row of the incident list, read in one query (docs/proposals/api-incident-summary.md).
- * `latest_report` is null while the latest investigation runs or has no report; `top_hypothesis`
- * is null when the stored report does not parse as ReportApi (never an error).
+ * `latest_report` is null while the latest investigation runs or has no report.
+ * v1.8: `report_parsed` = ReportApi.safeParse(report).success. `top_hypothesis` is null when
+ * !report_parsed or the report has zero hypotheses (docs/proposals/summary-report-parsed-flag.md).
  */
 export type IncidentSummary = {
   incident: Incident;
@@ -98,6 +105,7 @@ export type IncidentSummary = {
   latest_report: {
     validation: 'passed' | 'failed';
     repair_attempted: boolean;
+    report_parsed: boolean;
     top_hypothesis: Report['hypotheses'][number] | null;
   } | null;
   investigation_count: number;
@@ -109,6 +117,7 @@ export interface InvestigationStore {
   /** v1.7: newest incident first; backs GET /api/incidents/summary. */
   listIncidentSummaries(): Promise<IncidentSummary[]>;
   getIncident(id: string): Promise<Incident | null>;
+  /** v1.8: newest first (`started_at DESC, id DESC`), like listIncidentSummaries' `latest`. */
   listInvestigations(incidentId: string): Promise<InvestigationRow[]>;
   getInvestigation(id: string): Promise<InvestigationRow | null>;
   listEvidence(investigationId: string): Promise<Evidence[]>;

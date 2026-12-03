@@ -37,6 +37,7 @@ export class MemoryStore implements InvestigationStore {
         latest_report: row ? {
           validation: row.validation,
           repair_attempted: row.repair_attempted,
+          report_parsed: parsed?.success ?? false,
           top_hypothesis: parsed?.success ? parsed.data.hypotheses[0] ?? null : null,
         } : null,
         investigation_count: invs.length,

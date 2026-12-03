@@ -161,6 +161,28 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
     });
   });
 
+  describe('v1.8: follow-up trigger, follows_investigation_id, newest-first investigations', () => {
+    it('listInvestigations returns newest first (started_at DESC, id DESC)', async () => {
+      const incidentId = await seedIncident(db.pool);
+      const a = await store.createInvestigation({ incidentId, jobId: null, trigger: 'auto', model: 'm', startedAt: '2026-12-03T10:00:00.000Z' });
+      const b = await store.createInvestigation({ incidentId, jobId: null, trigger: 'manual', model: 'm', startedAt: '2026-12-03T10:05:00.000Z' });
+      expect((await store.listInvestigations(incidentId)).map((i) => i.id)).toEqual([b.id, a.id]);
+      expect(a.follows_investigation_id).toBeNull();
+    });
+    it('migration 003: trigger accepts followup; follows_investigation_id round-trips and is allowed only on a follow-up', async () => {
+      const incidentId = await seedIncident(db.pool);
+      const first = await store.createInvestigation({ incidentId, jobId: null, trigger: 'auto', model: 'm', startedAt: '2026-12-03T10:00:00.000Z' });
+      const fu = randomUUID();
+      await db.pool.query(`INSERT INTO investigations (id, incident_id, status, "trigger", model, started_at, follows_investigation_id)
+                           VALUES ($1, $2, 'running', 'followup', 'm', '2026-12-03T10:06:00.000Z', $3)`, [fu, incidentId, first.id]);
+      expect(await store.getInvestigation(fu)).toMatchObject({ trigger: 'followup', follows_investigation_id: first.id });
+      await expect(db.pool.query(`INSERT INTO investigations (id, incident_id, status, "trigger", model, started_at, follows_investigation_id)
+                                  VALUES ($1, $2, 'running', 'manual', 'm', now(), $3)`, [randomUUID(), incidentId, first.id])).rejects.toThrow(/investigations_follows_only_followup/);
+      await expect(db.pool.query(`INSERT INTO investigations (id, incident_id, status, "trigger", model, started_at)
+                                  VALUES ($1, $2, 'running', 'other', 'm', now())`, [randomUUID(), incidentId])).rejects.toThrow(/investigations_trigger_check/);
+    });
+  });
+
   describe('listIncidentSummaries (v1.7, one query)', () => {
     const report = (validation: 'passed' | 'failed', rep: unknown = firstLiveReport) =>
       ({ report: rep, validation, violations: [], warnings: [], repair_attempted: validation === 'passed', attempts: [] });
@@ -189,7 +211,7 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       for (const x of list) expect(Incident.safeParse(x.incident).success).toBe(true);
       expect(list[0]).toEqual({
         incident: await store.getIncident(newer), latest: await store.getInvestigation(b.id),
-        latest_report: { validation: 'passed', repair_attempted: true, top_hypothesis: parsed.data!.hypotheses[0] ?? null },
+        latest_report: { validation: 'passed', repair_attempted: true, report_parsed: true, top_hypothesis: parsed.data!.hypotheses[0] ?? null },
         investigation_count: 2,
       });
       expect(list[1]).toEqual({ incident: await store.getIncident(empty), latest: null, latest_report: null, investigation_count: 0 });
@@ -204,7 +226,7 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
       await store.reportSink(inv.id).save({ investigation_id: inv.id, ...report('failed', { status: 'nonsense' }) });
       await store.finishInvestigation(inv.id, { status: 'completed', toolCalls: 0, error: null });
       const [x] = await store.listIncidentSummaries();
-      expect(x!.latest_report).toEqual({ validation: 'failed', repair_attempted: false, top_hypothesis: null });
+      expect(x!.latest_report).toEqual({ validation: 'failed', repair_attempted: false, report_parsed: false, top_hypothesis: null });
     });
 
     it('an empty database gives an empty list', async () => {

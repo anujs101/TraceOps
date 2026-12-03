@@ -70,7 +70,7 @@ input:  { window }
 output: { evidence_id; status; window; step_s;
           by_severity: Record<"error"|"warn"|"info", { stats: {min,max,avg,first,last,points,sum}; series: [IsoUtcMs, number][] }>; error }
 ```
-LogQL: `sum by (severity_text) (count_over_time({service_name="$svc"}[${step_s}s]))`. v1.7: the range selector equals the step, so each point counts every line in the interval it represents and `sum` is the true count over the window. Series values are lines per `step_s` (equal to lines per minute when `step_s` is 60, as in every S1/S2 window). Under v1.6 the range was fixed at `[1m]`, so a step of 120 s counted only half the lines (`docs/proposals/tools-step-size.md`).
+LogQL: `sum by (severity_text) (count_over_time({service_name="$svc"}[${step_s}s]))`. v1.7: the range selector equals the step, so each point counts every line in the interval it represents. **v1.8 wording:** Loki evaluates points at `start, start + step, …` and each point counts `(t − step_s, t]`, so `sum` counts the lines in `(start − step_s, end]`: the first point includes up to one step from before the window (`docs/proposals/tools-log-volume-boundary.md`, option C). Series values are lines per `step_s` (equal to lines per minute when `step_s` is 60, as in every S1/S2 window). Under v1.6 the range was fixed at `[1m]`, so a step of 120 s counted only half the lines (`docs/proposals/tools-step-size.md`).
 
 ## 7. Evidence stats keys (flat; what report values may cite)
 | Tool | `stats` keys | Series fields |

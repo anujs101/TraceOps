@@ -42,7 +42,7 @@ out(`provider ${provider.name} · model ${provider.model} · pacing ${pacing ? `
 
 store.addIncident(S1_INCIDENT);
 const investigationStart = S1_INVESTIGATION_START; // fixture windows end here
-store.putInvestigation({ id, incident_id: S1_INCIDENT.id, job_id: null, status: 'running', trigger: 'manual', model: provider.model, started_at: new Date().toISOString(), finished_at: null, tool_calls: 0, cancel_requested: false, error: null });
+store.putInvestigation({ id, incident_id: S1_INCIDENT.id, job_id: null, status: 'running', trigger: 'manual', model: provider.model, started_at: new Date().toISOString(), finished_at: null, tool_calls: 0, cancel_requested: false, error: null, follows_investigation_id: null });
 
 const investigate = makeInvestigate({
   chatMaxOutputTokens: TOOL_TURN_MAX,

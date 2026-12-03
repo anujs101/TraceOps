@@ -58,7 +58,7 @@ function reason(err: z.ZodError): string {
 }
 
 export function createRuntime(ctx: ToolContext, baseDeps: Pick<BackendDeps, 'fetch' | 'timeoutMs'> = {}) {
-  const windows: InvestigationWindows = deriveWindows(ctx.incident.started_at, ctx.investigationStart);
+  const windows: InvestigationWindows = deriveWindows(ctx.incident, ctx.investigationStart);
   const service = ctx.incident.service;
   let calls = 0; // every call, for ev_N numbering
   let counted = 0; // calls charged to the budget (v1.6: metric-share refusals are not charged)

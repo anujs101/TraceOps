@@ -202,6 +202,9 @@ async function main() {
       pool_timeouts_increase: timeouts ?? 0,
       eventloop_utilization_max: max(elu),
       pool_used_after_load_drop: scenario === 'S1' ? (usedAfterDrop ?? null) : null,
+      // v1.8 (scenario-db-pool.md): not measured yet, so the S2 gate reports it. Session J measures it
+      // from the incident record (resolved_at before the rollback); S1 stays null.
+      resolved_under_fault: null,
     };
     const verdict = scenarioValid(scenario, summary);
     const times = { tBaselineStart: iso(tBaselineStart), tDeploy: iso(tDeploy), tDrop: iso(tDrop), tEnd: iso(tEnd) };

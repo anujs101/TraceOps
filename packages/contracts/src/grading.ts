@@ -52,6 +52,12 @@ export type SignalSummary = {
   pool_timeouts_increase: number;
   eventloop_utilization_max: number;
   pool_used_after_load_drop: number | null; // S1 only
+  /**
+   * v1.8, S2 only: the incident resolved during the load drop with the fault still on
+   * (incident.resolved_at earlier than the rollback). null = not measured, which fails the S2 gate.
+   * S1 runs set null: a leak never resolves under the fault.
+   */
+  resolved_under_fault: boolean | null;
 };
 export function scenarioValid(scenario: Scenario, s: SignalSummary): { valid: boolean; reasons: string[] } {
   const r: string[] = [];
@@ -65,6 +71,21 @@ export function scenarioValid(scenario: Scenario, s: SignalSummary): { valid: bo
     if (s.pool_used_after_load_drop !== null && s.pool_used_after_load_drop < s.pool_max) r.push('pool recovered after load drop: not a leak');
   } else {
     if (s.eventloop_utilization_max < 0.9) r.push('event loop not saturated');
+    if (s.resolved_under_fault === null) r.push('resolution under the fault not measured');
+    else if (!s.resolved_under_fault) r.push('incident did not resolve during the load drop with the fault on');
   }
   return { valid: r.length === 0, reasons: r };
+}
+
+/**
+ * v1.8 conclusion rule (scenario-db-pool.md "Follow-up investigations"; UI and eval).
+ * Given the reports of ONE episode, the conclusion is the newest validated one; if none passed,
+ * the newest one. Reports are never edited: a follow-up revises the conclusion only by being a
+ * newer validated report, and a failed follow-up never overrides a validated initial report.
+ * Ties on started_at break on id, descending (matching listInvestigations, newest first).
+ */
+export function pickConclusion<T extends { id: string; started_at: string; validation: 'passed' | 'failed' }>(reports: readonly T[]): T | null {
+  const newestFirst = [...reports].sort((a, b) =>
+    Date.parse(b.started_at) - Date.parse(a.started_at) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
+  return newestFirst.find((r) => r.validation === 'passed') ?? newestFirst[0] ?? null;
 }

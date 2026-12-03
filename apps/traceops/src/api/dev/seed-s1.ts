@@ -121,7 +121,7 @@ async function run(store: MemoryStore, id: string, steps: Step[]): Promise<void>
   const base = Date.parse(startedAt);
   const row: InvestigationRow = {
     id, incident_id: S1_INCIDENT.id, job_id: null, status: 'running', trigger: id === INV_VALIDATED ? 'auto' : 'manual', model: MODEL,
-    started_at: startedAt, finished_at: null, tool_calls: 0, cancel_requested: false, error: null,
+    started_at: startedAt, finished_at: null, tool_calls: 0, cancel_requested: false, error: null, follows_investigation_id: null,
   };
   store.putInvestigation(row);
   const out = await makeInvestigate({ pacing: null, sleep: async () => {} })({ // scripted provider: no TPM budget
@@ -141,6 +141,6 @@ export async function seedS1(store: MemoryStore): Promise<void> {
   await run(store, INV_FAILED, [{ kind: 'chat_error', error: new LlmError('auth', 'invalid API key', { status: 401 }) }]);
   store.putInvestigation({
     id: INV_RUNNING, incident_id: S1_INCIDENT.id, job_id: null, status: 'running', trigger: 'manual', model: MODEL,
-    started_at: new Date(Date.parse(S1_INVESTIGATION_START) + 60_000).toISOString(), finished_at: null, tool_calls: 0, cancel_requested: false, error: null,
+    started_at: new Date(Date.parse(S1_INVESTIGATION_START) + 60_000).toISOString(), finished_at: null, tool_calls: 0, cancel_requested: false, error: null, follows_investigation_id: null,
   });
 }

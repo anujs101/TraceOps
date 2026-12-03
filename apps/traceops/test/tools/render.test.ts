@@ -4,8 +4,8 @@ import {
   escapeRegex, renderLogQuery, renderMetricQuery, renderVolumeQuery, resolveWindow, stepFor,
 } from '../../src/tools/render.ts';
 
-const windows = deriveWindows('2026-11-16T18:25:39.000Z', '2026-11-16T18:30:39.000Z');
-// incident 18:23:39–18:30:39, baseline 18:08:39–18:23:39 (capped 15 min), allowed 17:25:39–18:30:39
+const windows = deriveWindows({ started_at: '2026-11-16T18:25:39.000Z', detected_at: '2026-11-16T18:25:54.000Z' }, '2026-11-16T18:30:39.000Z');
+// incident 18:23:39–18:30:39, baseline 18:21:24–18:23:39 (v1.8: length anchored to detection), allowed 17:25:39–18:30:39
 
 describe('resolveWindow', () => {
   it('maps "incident" and "baseline" to deriveWindows', () => {
