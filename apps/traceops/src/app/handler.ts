@@ -32,7 +32,9 @@ export type HandlerStore = LlmCallSink & {
   failRunningForJob(jobId: string): Promise<number>;
   getIncident(id: string): Promise<Incident | null>;
   getInvestigation(id: string): Promise<InvestigationRow | null>;
-  createInvestigation(i: { incidentId: string; jobId: string | null; trigger: 'auto' | 'manual'; model: string; startedAt?: string }): Promise<InvestigationRow>;
+  createInvestigation(i: { incidentId: string; jobId: string | null; trigger: InvestigationRow['trigger']; model: string; startedAt?: string; followsInvestigationId?: string | null }): Promise<InvestigationRow>;
+  newestCompletedInEpisode(incidentId: string, episodeStartedAt: string): Promise<string | null>;
+  supersedeJob(jobId: string): Promise<void>;
   finishInvestigation(id: string, f: { status: 'completed' | 'failed' | 'cancelled'; toolCalls: number; error: string | null }): Promise<void>;
   evidenceSink(investigationId: string): EvidenceSink;
   reportSink(investigationId: string): { save(row: ReportRow): Promise<void> };
@@ -52,8 +54,21 @@ export type HandlerDeps = {
   log?: HandlerLog;
 };
 
-/** `incident:<id>:auto` and `incident:<id>:reopen:<n>` come from the detector; `:manual:<uuid>` from a user. */
-export const jobTrigger = (key: string): 'auto' | 'manual' => (/:auto$|:reopen:\d+$/.test(key) ? 'auto' : 'manual');
+/**
+ * `incident:<id>:auto` and `incident:<id>:reopen:<n>` come from the detector (auto);
+ * `incident:<id>:followup:<n>` from a resolve (v1.8); `:manual:<uuid>` from a user.
+ */
+export function jobTrigger(key: string): InvestigationRow['trigger'] {
+  if (/:auto$|:reopen:\d+$/.test(key)) return 'auto';
+  if (/:followup:\d+$/.test(key)) return 'followup';
+  return 'manual';
+}
+
+/** The episode `<reopen_count>` of a follow-up job key, or null for any other key. */
+export const followupEpisode = (key: string): number | null => {
+  const m = /:followup:(\d+)$/.exec(key);
+  return m ? Number(m[1]) : null;
+};
 
 /** Whether a finished outcome should make the worker retry the job (persistence.md §2). */
 export function shouldRetry(o: InvestigationOutcome): boolean {
@@ -95,12 +110,28 @@ export function makeJobHandler(d: HandlerDeps): JobHandler {
     const incident = await d.store.getIncident(job.incident_id);
     if (!incident) throw new Error(`job ${job.id}: incident ${job.incident_id} not found`);
 
+    // v1.8 follow-up (detection.md §4): stale if the incident reopened after it was enqueued; the
+    // reopen has its own job. Otherwise link it to the newest completed investigation of the
+    // episode as it stands now (none yet, e.g. the initial one is still running → null; no waiting).
+    // The follow-up never reads that investigation: investigate() below gets nothing from it.
+    const trigger = jobTrigger(job.idempotency_key);
+    let followsInvestigationId: string | null = null;
+    if (trigger === 'followup') {
+      const episode = followupEpisode(job.idempotency_key);
+      if (incident.reopen_count !== episode) {
+        await d.store.supersedeJob(job.id);
+        log('info', 'follow-up superseded by a reopen; no investigation', { job: job.id, incident: incident.id, job_episode: episode, reopen_count: incident.reopen_count });
+        return;
+      }
+      followsInvestigationId = await d.store.newestCompletedInEpisode(incident.id, incident.started_at);
+    }
+
     if (lost()) { log('warn', 'lease lost before the investigation started', { job: job.id }); return; }
     // not guarded: every provider attempt that happened gets its llm_calls row, lease or not
     const recorder = new PgCallRecorder(d.store, (m, f) => log('warn', `llm_calls ${m}`, f));
     const provider = d.makeProvider(recorder);
-    const inv = await d.store.createInvestigation({ incidentId: incident.id, jobId: job.id, trigger: jobTrigger(job.idempotency_key), model: provider.model });
-    log('info', 'investigation started', { job: job.id, attempt: job.attempts, investigation: inv.id, incident: incident.id, provider: provider.name, model: provider.model });
+    const inv = await d.store.createInvestigation({ incidentId: incident.id, jobId: job.id, trigger, model: provider.model, followsInvestigationId });
+    log('info', 'investigation started', { job: job.id, attempt: job.attempts, investigation: inv.id, incident: incident.id, trigger, follows: followsInvestigationId, provider: provider.name, model: provider.model });
 
     const evidence = d.store.evidenceSink(inv.id);
     const reports = d.store.reportSink(inv.id);

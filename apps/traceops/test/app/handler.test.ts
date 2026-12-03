@@ -45,6 +45,8 @@ describe('handler: pure rules', () => {
     expect(jobTrigger('incident:x:manual:5f0c')).toBe('manual');
     expect(jobTrigger('incident:x:reopen:1')).toBe('auto'); // a reopen is detector-driven (v1.7)
     expect(jobTrigger('incident:x:reopen:12')).toBe('auto');
+    expect(jobTrigger('incident:x:followup:0')).toBe('followup'); // v1.8: enqueued at resolve
+    expect(jobTrigger('incident:x:followup:3')).toBe('followup');
   });
   it('retry only infrastructure failures (persistence.md §2)', () => {
     const o = (status: 'completed' | 'failed' | 'cancelled', error: string | null) => ({ status, error, toolCalls: 0, report: null });
@@ -66,9 +68,9 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
   // each test claims exactly its own job: retire anything an earlier test left claimable
   beforeEach(async () => { await db.pool.query(`UPDATE investigation_jobs SET status = 'dead' WHERE status IN ('queued', 'running')`); });
 
-  async function seedS1Incident(): Promise<Incident> {
+  async function seedS1Incident(over: Partial<Incident> = {}): Promise<Incident> {
     const id = randomUUID();
-    const inc: Incident = { ...S1_INCIDENT, id, fingerprint: createHash('sha256').update(id).digest('hex') };
+    const inc: Incident = { ...S1_INCIDENT, ...over, id, fingerprint: createHash('sha256').update(id).digest('hex') };
     await db.pool.query(
       `INSERT INTO incidents (id, fingerprint, service, "group", status, severity, first_started_at, started_at, detected_at, resolved_at, reopen_count, "trigger")
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)`,
@@ -76,8 +78,9 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
     return inc;
   }
 
+  let scripted: ScriptedProvider;
   function worker(steps: Step[]) {
-    const scripted = new ScriptedProvider(steps);
+    scripted = new ScriptedProvider(steps);
     const handler = makeJobHandler({
       store, investigate: makeInvestigate({ pacing: null, sleep: async () => {} }), createTools: fixtureCreateTools().create,
       makeProvider: (recorder) => new RecordingProvider(scripted, recorder),
@@ -87,6 +90,80 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
     return new Worker({ pool: db.pool, handler, pollMs: 20, retryBaseMs: 1, log: quiet });
   }
   const jobRow = async (id: string) => (await db.pool.query('SELECT status, attempts FROM investigation_jobs WHERE id = $1', [id])).rows[0];
+
+  describe('v1.8 follow-up (detection.md §4, persistence.md §1)', () => {
+    const RESOLVED = { status: 'resolved' as const, resolved_at: '2026-11-16T18:40:00.000Z' };
+    const FULL_RUN: Step[] = [...TOOL_TURNS, { kind: 'structured', value: VALID_REPORT }];
+    /** A completed investigation of this episode, written directly (it is the parent, not the code under test). */
+    const seedInvestigation = async (incidentId: string, status: 'completed' | 'failed' | 'running', startedAt?: string) => {
+      const i = await store.createInvestigation({ incidentId, jobId: null, trigger: 'auto', model: 'fake-model', startedAt });
+      if (status !== 'running') await db.pool.query('UPDATE investigations SET status = $2, finished_at = now() WHERE id = $1', [i.id, status]);
+      return i.id;
+    };
+    const followupOf = async (inc: Incident) => (await store.listInvestigations(inc.id)).find((i) => i.trigger === 'followup');
+
+    it('a reopen before the claim → superseded: no investigation row, job done with last_error superseded_by_reopen, no LLM call', async () => {
+      const inc = await seedS1Incident({ status: 'open', reopen_count: 1 }); // reopened after the :followup:0 job was enqueued
+      const jobId = await seedJob(db.pool, inc.id, `incident:${inc.id}:followup:0`);
+      expect(await worker(FULL_RUN).runOnce()).toBe('done');
+      expect((await db.pool.query('SELECT status, last_error FROM investigation_jobs WHERE id = $1', [jobId])).rows[0])
+        .toEqual({ status: 'done', last_error: 'superseded_by_reopen' });
+      expect(await store.listInvestigations(inc.id)).toEqual([]);
+      expect(scripted.requests).toEqual([]);
+    });
+
+    it('the follow-up runs as an ordinary investigation, linked to the newest completed investigation of the episode', async () => {
+      const inc = await seedS1Incident(RESOLVED);
+      const parent = await seedInvestigation(inc.id, 'completed');
+      const jobId = await seedJob(db.pool, inc.id, `incident:${inc.id}:followup:0`);
+      expect(await worker(FULL_RUN).runOnce()).toBe('done');
+      expect((await db.pool.query('SELECT status, last_error FROM investigation_jobs WHERE id = $1', [jobId])).rows[0]).toEqual({ status: 'done', last_error: null });
+      const fu = await followupOf(inc);
+      expect(fu).toMatchObject({ job_id: jobId, trigger: 'followup', follows_investigation_id: parent, status: 'completed', tool_calls: 3 });
+      expect(await store.getReport(fu!.id)).toMatchObject({ validation: 'passed' });
+    });
+
+    it('the follow-up gets no earlier report text, hypotheses or ids: provider input never mentions the parent', async () => {
+      const inc = await seedS1Incident(RESOLVED);
+      const marker = 'PARENT-REPORT-MARKER: pool exhaustion hypothesis';
+      await seedJob(db.pool, inc.id); // the initial :auto job writes a parent with a marked report
+      expect(await worker([...TOOL_TURNS.slice(0, 2), { kind: 'chat', content: marker }, { kind: 'structured', value: { ...VALID_REPORT, summary: marker } }]).runOnce()).toBe('done');
+      const [parent] = await store.listInvestigations(inc.id);
+      expect(parent!.status).toBe('completed');
+      await seedJob(db.pool, inc.id, `incident:${inc.id}:followup:0`);
+      expect(await worker(FULL_RUN).runOnce()).toBe('done');
+      expect((await followupOf(inc))!.follows_investigation_id).toBe(parent!.id);
+      const sent = JSON.stringify(scripted.requests);
+      expect(sent).not.toContain('PARENT-REPORT-MARKER');
+      expect(sent).not.toContain(parent!.id);
+    });
+
+    it('follows_investigation_id is NULL when the episode\'s initial investigation failed', async () => {
+      const inc = await seedS1Incident(RESOLVED);
+      await seedInvestigation(inc.id, 'failed');
+      await seedJob(db.pool, inc.id, `incident:${inc.id}:followup:0`);
+      expect(await worker(FULL_RUN).runOnce()).toBe('done');
+      expect(await followupOf(inc)).toMatchObject({ follows_investigation_id: null, status: 'completed' });
+    });
+
+    it('known gap (pinned): claimed while the initial investigation is still running → runs anyway, unlinked (no waiting)', async () => {
+      const inc = await seedS1Incident(RESOLVED);
+      const running = await seedInvestigation(inc.id, 'running');
+      await seedJob(db.pool, inc.id, `incident:${inc.id}:followup:0`);
+      expect(await worker(FULL_RUN).runOnce()).toBe('done');
+      expect(await followupOf(inc)).toMatchObject({ follows_investigation_id: null, status: 'completed' });
+      expect(await store.getInvestigation(running)).toMatchObject({ status: 'running' }); // untouched
+    });
+
+    it('an investigation of the previous episode is never chosen as the parent', async () => {
+      // reopened once (episode 1 started 18:27:00); the only completed investigation is from episode 0
+      const inc = await seedS1Incident({ ...RESOLVED, reopen_count: 1 });
+      await seedInvestigation(inc.id, 'completed', '2026-11-16T18:10:00.000Z');
+      await seedJob(db.pool, inc.id, `incident:${inc.id}:followup:1`);
+      expect(await worker(FULL_RUN).runOnce()).toBe('done');
+      expect(await followupOf(inc)).toMatchObject({ follows_investigation_id: null, status: 'completed' });
+    });
+  });
 
   it('a completed investigation: job done; investigation, evidence, report and llm_calls rows persisted', async () => {
     const inc = await seedS1Incident();

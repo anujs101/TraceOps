@@ -36,3 +36,19 @@ Added `test/investigator/prompt-snapshot.test.ts` with 4 snapshots: `buildSystem
   - NULL when the initial investigation failed or is still running
   - a previous-episode investigation (including one 1 ms before the episode start) or one from another incident is never chosen, and `started_at` equal to the episode start counts
   - `supersedeJob` + done keeps the reason
+
+## Step 4: handler (14:48)
+- `jobTrigger` maps keys as follows: `:auto` and `:reopen:<n>` → auto, `:followup:<n>` → followup, anything else → manual. New `followupEpisode(key)`. `HandlerStore` now includes the new store methods.
+- At claim, for a follow-up job:
+  - If `incident.reopen_count ≠ <n>`, the handler calls `supersedeJob` and returns. No investigation row and no LLM call. The worker completes the job as `done`.
+  - Otherwise `follows_investigation_id = newestCompletedInEpisode(incident.id, incident.started_at)`.
+  - `investigate()` is called exactly as before.
+- **Red→green:** 7 tests failed before the change (`7 failed | 9 passed`) and 16/16 passed after it:
+  - jobTrigger covers all 4 key shapes
+  - a superseded follow-up writes no row, ends done with the reason, and makes no provider call
+  - a follow-up links to the completed parent, and its report is stored
+  - provider input never contains the parent's report marker or the parent's id
+  - NULL when the initial investigation failed
+  - **pinned known gap:** if the initial investigation is still running, the follow-up runs unlinked (NULL), with no waiting
+  - a previous-episode investigation is never chosen as the parent
+- Full app suite: 639 passed. Typecheck clean.
