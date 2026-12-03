@@ -1,0 +1,528 @@
+{
+  "investigation_id": "dd949026-deb8-446a-8b4e-579992d21410",
+  "report": {
+    "gaps": [
+      "Request rate / throughput was not queried, so a traffic spike versus connection-hold accumulation as the driver is unresolved.",
+      "Connection hold time and per-route query timing were not measured; only aggregate db_operation_p95 was checked.",
+      "Two query_metric calls were refused because the metric budget was exhausted (ev_11, ev_12).",
+      "One log_patterns call failed with an invalid severity input (ev_13).",
+      "A later log_volume call returned budget_exhausted (ev_15).",
+      "A later log_patterns call returned budget_exhausted (ev_16).",
+      "Deployment and config-change history before 05:21:40 was not checked.",
+      "No per-instance breakdown of pool metrics was examined; whether one replica or all replicas saturated is unknown.",
+      "The window before 05:19:40 was not queried, so the baseline length of the pool_used ramp is unknown."
+    ],
+    "status": "probable_cause",
+    "summary": "The service's database connection pool saturated in a single step: used connections pinned at the pool maximum, pending acquisitions jumped from zero, and connection-acquire timeouts began. Requests then queued and failed with \\\"timeout exceeded when trying to connect\\\" returning HTTP 500 on /products and /orders, pushing latency p95 and the 5xx ratio past their SLO thresholds. Database operation latency and event-loop delay stayed flat, so the database itself and CPU pressure are not implicated; the failure originates at the pool ceiling.",
+    "timeline": [
+      {
+        "at": "2026-12-03T05:19:40.262Z",
+        "event": "Pool used connections at {pool_used_first} with no pending requests and zero 5xx ratio.",
+        "evidence_ids": [
+          "ev_5",
+          "ev_4",
+          "ev_3"
+        ]
+      },
+      {
+        "at": "2026-12-03T05:21:38.460Z",
+        "event": "First 'timeout exceeded when trying to connect' error log line recorded.",
+        "evidence_ids": [
+          "ev_8"
+        ]
+      },
+      {
+        "at": "2026-12-03T05:21:40.262Z",
+        "event": "Pool saturates at {pool_max} used connections; pending requests jump to {pending_max} and acquire timeouts appear at {timeout_first} timeouts/s, while p95 latency and the 5xx ratio step up sharply from their flat baseline.",
+        "evidence_ids": [
+          "ev_5",
+          "ev_4",
+          "ev_7",
+          "ev_2",
+          "ev_3"
+        ]
+      },
+      {
+        "at": "2026-12-03T05:21:55.262Z",
+        "event": "Detection fires: p95 latency {lat_max} s and 5xx ratio {err_max}, with acquire timeouts at {timeout_last} timeouts/s and pool still at {pool_used_max} used connections.",
+        "evidence_ids": [
+          "ev_2",
+          "ev_3",
+          "ev_7",
+          "ev_5"
+        ]
+      },
+      {
+        "at": "2026-12-03T05:21:55.451Z",
+        "event": "Last sampled HTTP {line_status} error on /products logged with 'timeout exceeded when trying to connect'.",
+        "evidence_ids": [
+          "ev_14",
+          "ev_8"
+        ]
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp_1",
+        "category": "db_pool_exhaustion",
+        "statement": "Exhaustion of the fixed-size database connection pool caused the incident: used connections reached the pool maximum of {pool_max} while {pending_max} requests waited, producing pool acquire timeouts at {timeout_last} timeouts/s and request failures.",
+        "confidence": "high",
+        "supporting_observation_ids": [
+          "obs_1",
+          "obs_2",
+          "obs_3",
+          "obs_4",
+          "obs_5",
+          "obs_6",
+          "obs_7"
+        ],
+        "contradicting_observation_ids": []
+      },
+      {
+        "id": "hyp_2",
+        "category": "dependency_latency",
+        "statement": "Slow database dependency responses caused connections to be held and request latency to rise to {lat_max} s.",
+        "confidence": "low",
+        "supporting_observation_ids": [
+          "obs_5",
+          "obs_7"
+        ],
+        "contradicting_observation_ids": [
+          "obs_10"
+        ]
+      },
+      {
+        "id": "hyp_3",
+        "category": "cpu_saturation",
+        "statement": "CPU or event-loop saturation in the service caused requests to slow and fail at an error ratio of {err_max}.",
+        "confidence": "low",
+        "supporting_observation_ids": [
+          "obs_6"
+        ],
+        "contradicting_observation_ids": [
+          "obs_11"
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "id": "obs_1",
+        "values": [
+          {
+            "key": "pool_used_first",
+            "field": "first",
+            "value": 3,
+            "evidence_id": "ev_5"
+          },
+          {
+            "key": "pool_used_max",
+            "field": "max",
+            "value": 10,
+            "evidence_id": "ev_5"
+          }
+        ],
+        "statement": "In-flight connections rose from {pool_used_first} at window start to the pool maximum, plateauing at {pool_used_max} at 05:21:40 and holding there at 05:21:55.",
+        "evidence_ids": [
+          "ev_5"
+        ]
+      },
+      {
+        "id": "obs_2",
+        "values": [
+          {
+            "key": "pool_max",
+            "field": "max",
+            "value": 10,
+            "evidence_id": "ev_6"
+          }
+        ],
+        "statement": "The pool's maximum size was fixed at {pool_max} connections for every step of the window.",
+        "evidence_ids": [
+          "ev_6"
+        ]
+      },
+      {
+        "id": "obs_3",
+        "values": [
+          {
+            "key": "pending_min",
+            "field": "min",
+            "value": 0,
+            "evidence_id": "ev_4"
+          },
+          {
+            "key": "pending_max",
+            "field": "max",
+            "value": 59,
+            "evidence_id": "ev_4"
+          }
+        ],
+        "statement": "Pending connection requests were {pending_min} for the first eight steps, then jumped to {pending_max} at 05:21:40 and remained there.",
+        "evidence_ids": [
+          "ev_4"
+        ]
+      },
+      {
+        "id": "obs_4",
+        "values": [
+          {
+            "key": "timeout_first",
+            "field": "first",
+            "value": 8.162653673163419,
+            "evidence_id": "ev_7"
+          },
+          {
+            "key": "timeout_last",
+            "field": "last",
+            "value": 15.488927757566065,
+            "evidence_id": "ev_7"
+          }
+        ],
+        "statement": "Pool acquire timeout rate went from {timeout_first} timeouts/s at 05:21:40 to {timeout_last} timeouts/s at 05:21:55.",
+        "evidence_ids": [
+          "ev_7"
+        ]
+      },
+      {
+        "id": "obs_5",
+        "values": [
+          {
+            "key": "lat_min",
+            "field": "min",
+            "value": 0.008987124463519314,
+            "evidence_id": "ev_2"
+          },
+          {
+            "key": "lat_max",
+            "field": "max",
+            "value": 2.357583860452335,
+            "evidence_id": "ev_2"
+          }
+        ],
+        "statement": "Request latency p95 sat near {lat_min} s through 05:21:25, then jumped to {lat_max} s at 05:21:55.",
+        "evidence_ids": [
+          "ev_2"
+        ]
+      },
+      {
+        "id": "obs_6",
+        "values": [
+          {
+            "key": "err_min",
+            "field": "min",
+            "value": 0,
+            "evidence_id": "ev_3"
+          },
+          {
+            "key": "err_max",
+            "field": "max",
+            "value": 0.5266257057536557,
+            "evidence_id": "ev_3"
+          }
+        ],
+        "statement": "The 5xx error ratio was {err_min} through 05:21:25 and rose to {err_max} at 05:21:55.",
+        "evidence_ids": [
+          "ev_3"
+        ]
+      },
+      {
+        "id": "obs_7",
+        "values": [
+          {
+            "key": "pat_count",
+            "field": "p1.count",
+            "value": 500,
+            "evidence_id": "ev_8"
+          }
+        ],
+        "statement": "The dominant log pattern was {pat_count} sampled error lines 'request failed' with exception 'timeout exceeded when trying to connect', from 05:21:38.460Z to 05:21:55.451Z, service version 1.0.1.",
+        "evidence_ids": [
+          "ev_8"
+        ]
+      },
+      {
+        "id": "obs_8",
+        "values": [
+          {
+            "key": "err_log_max",
+            "field": "error.max",
+            "value": 959,
+            "evidence_id": "ev_1"
+          },
+          {
+            "key": "info_first",
+            "field": "info.first",
+            "value": 1772,
+            "evidence_id": "ev_1"
+          },
+          {
+            "key": "info_last",
+            "field": "info.last",
+            "value": 636,
+            "evidence_id": "ev_1"
+          },
+          {
+            "key": "warn_max",
+            "field": "warn.max",
+            "value": 9,
+            "evidence_id": "ev_1"
+          }
+        ],
+        "statement": "Error log volume in the final minute of the window was {err_log_max} lines, while info volume was steady at {info_first} then {info_last} and warn volume stayed at most {warn_max}.",
+        "evidence_ids": [
+          "ev_1"
+        ]
+      },
+      {
+        "id": "obs_9",
+        "values": [
+          {
+            "key": "line_status",
+            "field": "l1.status",
+            "value": 500,
+            "evidence_id": "ev_14"
+          }
+        ],
+        "statement": "Sampled error log lines all carry HTTP status {line_status} for routes /products and /orders on version 1.0.1, with exception 'timeout exceeded when trying to connect'.",
+        "evidence_ids": [
+          "ev_14"
+        ]
+      },
+      {
+        "id": "obs_10",
+        "values": [
+          {
+            "key": "db_min",
+            "field": "min",
+            "value": 0.004723096286972939,
+            "evidence_id": "ev_9"
+          },
+          {
+            "key": "db_max",
+            "field": "max",
+            "value": 0.004828897338403042,
+            "evidence_id": "ev_9"
+          }
+        ],
+        "statement": "Database operation p95 latency stayed flat between {db_min} s and {db_max} s across the whole window, including the saturated step.",
+        "evidence_ids": [
+          "ev_9"
+        ]
+      },
+      {
+        "id": "obs_11",
+        "values": [
+          {
+            "key": "el_min",
+            "field": "min",
+            "value": 0.012222463,
+            "evidence_id": "ev_10"
+          },
+          {
+            "key": "el_max",
+            "field": "max",
+            "value": 0.013443071,
+            "evidence_id": "ev_10"
+          }
+        ],
+        "statement": "Event-loop delay p99 stayed between {el_min} s and {el_max} s with no step change at onset.",
+        "evidence_ids": [
+          "ev_10"
+        ]
+      }
+    ],
+    "recommendations": [
+      {
+        "risk": "medium",
+        "action": "Raise the database connection pool maximum above {pool_max} and re-tune the acquisition timeout, sizing the pool against observed concurrency.",
+        "rationale": "Pool usage pinned at the ceiling with {pending_max} queued requests and acquire timeouts up to {timeout_last} timeouts/s, so headroom is insufficient.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Audit for connections held or leaked by long-lived operations (missing release in error paths, long transactions) that ran up to the 05:21:40 saturation step.",
+        "rationale": "Used connections had already drifted from {pool_used_first} toward the cap before queuing began, which suggests holders accumulate rather than a sudden traffic spike alone.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Add alerting on pool_used/pool_max ratio and pool_pending so the approaching ceiling is caught before acquire timeouts appear.",
+        "rationale": "The saturation was visible one step before latency and 5xx SLO thresholds fired, so earlier detection is possible.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Instrument database query duration and connection hold time per route to confirm whether slow queries contributed.",
+        "rationale": "Database operation p95 stayed at {db_max} s, so slow dependency responses are not supported, but per-connection hold time was not measured.",
+        "hypothesis_id": "hyp_2"
+      }
+    ]
+  },
+  "validation": "passed",
+  "violations": [],
+  "warnings": [
+    {
+      "path": "observations.0.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:40\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.0.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:55\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.2.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:40\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.3.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:40\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.3.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:55\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.4.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:25\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.4.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:55\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.5.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:25\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.5.statement",
+      "rule": "W-time",
+      "message": "time literal \"05:21:55\" — times belong in the timeline"
+    }
+  ],
+  "repair_attempted": true,
+  "attempts": [
+    {
+      "round": 0,
+      "warnings": [
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:40\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.2.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:40\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:40\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:25\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:25\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        }
+      ],
+      "validation": "failed",
+      "violations": [
+        {
+          "path": "timeline.2.event",
+          "rule": "V3",
+          "message": "unbound quantity \"2.2232343237200287\" — use a {key} placeholder bound in values"
+        },
+        {
+          "path": "timeline.2.event",
+          "rule": "V3",
+          "message": "unbound quantity \"0.270987360167203\" — use a {key} placeholder bound in values"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "warnings": [
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:40\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.2.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:40\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:40\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:25\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:25\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"05:21:55\" — times belong in the timeline"
+        }
+      ],
+      "validation": "passed",
+      "violations": []
+    }
+  ]
+}
