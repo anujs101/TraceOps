@@ -4,6 +4,8 @@ import type { Queryable } from '../db/pool.ts';
 export const autoJobKey = (incidentId: string): string => `incident:${incidentId}:auto`;
 /** detection.md §4 (v1.7): each reopen is a new episode with its own job. */
 export const reopenJobKey = (incidentId: string, reopenCount: number): string => `incident:${incidentId}:reopen:${reopenCount}`;
+/** detection.md §4 (v1.8): each resolve enqueues one follow-up of the episode it ends (idempotent per episode). */
+export const followupJobKey = (incidentId: string, reopenCount: number): string => `incident:${incidentId}:followup:${reopenCount}`;
 
 /**
  * persistence.md §2: `ON CONFLICT DO NOTHING` on the idempotency key.

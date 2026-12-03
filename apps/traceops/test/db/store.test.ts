@@ -183,6 +183,77 @@ describe.skipIf(!DB_URL)('db: schema, store and llm_calls (real Postgres)', () =
     });
   });
 
+  describe('v1.8: follow-up linkage (persistence.md §1)', () => {
+    const EP = '2026-12-03T10:00:00.000Z'; // the current episode's incidents.started_at
+    const inv = async (incidentId: string, trigger: 'auto' | 'manual', startedAt: string, status: 'running' | 'completed' | 'failed' | 'cancelled') => {
+      const i = await store.createInvestigation({ incidentId, jobId: null, trigger, model: 'm', startedAt });
+      if (status !== 'running') await db.pool.query('UPDATE investigations SET status = $2, finished_at = now() WHERE id = $1', [i.id, status]);
+      return i.id;
+    };
+
+    it('createInvestigation writes trigger followup and follows_investigation_id', async () => {
+      const incidentId = await seedIncident(db.pool, { startedAt: EP });
+      const parent = await inv(incidentId, 'auto', '2026-12-03T10:01:00.000Z', 'completed');
+      const fu = await store.createInvestigation({ incidentId, jobId: null, trigger: 'followup', model: 'm', followsInvestigationId: parent });
+      expect(fu).toMatchObject({ trigger: 'followup', follows_investigation_id: parent });
+      expect(await store.getInvestigation(fu.id)).toMatchObject({ trigger: 'followup', follows_investigation_id: parent });
+      const unlinked = await store.createInvestigation({ incidentId, jobId: null, trigger: 'followup', model: 'm', followsInvestigationId: null });
+      expect(unlinked.follows_investigation_id).toBeNull();
+    });
+
+    it('newestCompletedInEpisode = the newest completed investigation started at or after the episode start', async () => {
+      const incidentId = await seedIncident(db.pool, { startedAt: EP });
+      await inv(incidentId, 'auto', '2026-12-03T10:01:00.000Z', 'completed');
+      const newer = await inv(incidentId, 'manual', '2026-12-03T10:03:00.000Z', 'completed');
+      await inv(incidentId, 'manual', '2026-12-03T10:04:00.000Z', 'failed'); // newer but not completed
+      await inv(incidentId, 'manual', '2026-12-03T10:05:00.000Z', 'cancelled');
+      await inv(incidentId, 'manual', '2026-12-03T10:06:00.000Z', 'running');
+      expect(await store.newestCompletedInEpisode(incidentId, EP)).toBe(newer);
+    });
+
+    it('newestCompletedInEpisode is null when the initial investigation failed or is still running', async () => {
+      const incidentId = await seedIncident(db.pool, { startedAt: EP });
+      expect(await store.newestCompletedInEpisode(incidentId, EP)).toBeNull();
+      await inv(incidentId, 'auto', '2026-12-03T10:01:00.000Z', 'failed');
+      await inv(incidentId, 'auto', '2026-12-03T10:02:00.000Z', 'running');
+      expect(await store.newestCompletedInEpisode(incidentId, EP)).toBeNull();
+    });
+
+    it('newestCompletedInEpisode never picks an investigation of the previous episode, nor of another incident', async () => {
+      const incidentId = await seedIncident(db.pool, { startedAt: EP });
+      await inv(incidentId, 'auto', '2026-12-03T09:40:00.000Z', 'completed'); // previous episode (before the reopen)
+      await inv(incidentId, 'auto', '2026-12-03T09:59:59.999Z', 'completed'); // 1 ms before this episode started
+      const other = await seedIncident(db.pool, { startedAt: EP });
+      await inv(other, 'auto', '2026-12-03T10:05:00.000Z', 'completed');
+      expect(await store.newestCompletedInEpisode(incidentId, EP)).toBeNull();
+      const atStart = await inv(incidentId, 'auto', EP, 'completed'); // started_at = episode start counts (≥)
+      expect(await store.newestCompletedInEpisode(incidentId, EP)).toBe(atStart);
+    });
+
+    it('supersedeJob sets last_error = superseded_by_reopen; completing the job keeps it', async () => {
+      const incidentId = await seedIncident(db.pool);
+      const jobId = randomUUID();
+      await db.pool.query(`INSERT INTO investigation_jobs (id, incident_id, idempotency_key, status, attempts) VALUES ($1,$2,$3,'running',1)`,
+        [jobId, incidentId, `incident:${incidentId}:followup:0`]);
+      expect(await store.supersedeJob(jobId, 1)).toBe(true);
+      await db.pool.query(`UPDATE investigation_jobs SET status = 'done' WHERE id = $1`, [jobId]);
+      expect((await db.pool.query('SELECT status, last_error FROM investigation_jobs WHERE id = $1', [jobId])).rows[0])
+        .toEqual({ status: 'done', last_error: 'superseded_by_reopen' });
+    });
+
+    it('supersedeJob is tied to the claim: a stale attempt cannot overwrite the reclaimer\'s last_error', async () => {
+      const incidentId = await seedIncident(db.pool);
+      const jobId = randomUUID();
+      // reclaimed: attempts is now 2 and the new owner recorded a real failure reason
+      await db.pool.query(`INSERT INTO investigation_jobs (id, incident_id, idempotency_key, status, attempts, last_error) VALUES ($1,$2,$3,'running',2,'boom')`,
+        [jobId, incidentId, `incident:${incidentId}:followup:0`]);
+      expect(await store.supersedeJob(jobId, 1)).toBe(false); // the attempt-1 worker lost its lease
+      expect((await db.pool.query('SELECT last_error FROM investigation_jobs WHERE id = $1', [jobId])).rows[0].last_error).toBe('boom');
+      await db.pool.query(`UPDATE investigation_jobs SET status = 'done' WHERE id = $1`, [jobId]);
+      expect(await store.supersedeJob(jobId, 2)).toBe(false); // not running any more
+    });
+  });
+
   describe('listIncidentSummaries (v1.7, one query)', () => {
     const report = (validation: 'passed' | 'failed', rep: unknown = firstLiveReport) =>
       ({ report: rep, validation, violations: [], warnings: [], repair_attempted: validation === 'passed', attempts: [] });
