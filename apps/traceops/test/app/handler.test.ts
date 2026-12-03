@@ -3,7 +3,7 @@
  * fixture-backed tools (no network, no LLM). Checks the rows the API and the UI will read.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Evidence, Incident, LlmCall } from '@traceops/contracts';
 import { PgInvestigationStore } from '../../src/db/store.ts';
 import { Worker } from '../../src/queue/worker.ts';
@@ -229,10 +229,15 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
     expect(await jobRow(jobId)).toMatchObject({ status: 'done', attempts: 2 });
   });
 
+  afterEach(() => { vi.useRealTimers(); });
+  const untilAborted = (s: AbortSignal) => new Promise<void>((r) => { if (s.aborted) r(); else s.addEventListener('abort', () => r(), { once: true }); });
+
   it('a lease lost mid-handler: the stale run stops at the next cancel check and the reclaimed run is the only writer', async () => {
     const inc = await seedS1Incident();
     const jobId = await seedJob(db.pool, inc.id);
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // Deterministic: only setInterval (the worker's heartbeat) is fake, so no heartbeat can run between
+    // the lease expiry and the reclaim below (a real one could re-extend the lease); the DB stays real.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let reclaimed: Awaited<ReturnType<typeof claimJob>> = null;
     let staleSignal: AbortSignal | null = null;
     const staleLog: string[] = [];
@@ -243,8 +248,8 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
         if (!reclaimed) {
           await db.pool.query(`UPDATE investigation_jobs SET lease_until = now() - interval '1 second' WHERE id = $1`, [jobId]);
           reclaimed = await claimJob(db.pool);
-          const t0 = Date.now();
-          while (!staleSignal?.aborted && Date.now() - t0 < 3000) await sleep(10); // the next heartbeat fails → abort
+          vi.advanceTimersByTime(20); // exactly one heartbeat: the claim is gone → abort
+          await untilAborted(staleSignal!); // event-driven, no time cap
         }
         return t.run(a, c);
       } })),
@@ -286,7 +291,7 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
     const inc = await seedS1Incident();
     const jobId = await seedJob(db.pool, inc.id);
     await db.pool.query(`UPDATE investigation_jobs SET attempts = 1 WHERE id = $1`, [jobId]); // this claim is attempt 2 = max_attempts
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }); // see the test above
     let reclaimResult: string | null = null;
     let staleSignal: AbortSignal | null = null;
     const reclaimer = new Worker({ pool: db.pool, handler: async () => { throw new Error('must not run'); }, heartbeatMs: 1000, pollMs: 20, retryBaseMs: 1, log: quiet });
@@ -296,8 +301,8 @@ describe.skipIf(!DB_URL)('handler: worker → investigate → Postgres', () => {
         if (!reclaimResult) {
           await db.pool.query(`UPDATE investigation_jobs SET lease_until = now() - interval '1 second' WHERE id = $1`, [jobId]);
           reclaimResult = await reclaimer.runOnce(); // attempts 3 > max 2 → dead, no handler
-          const t0 = Date.now();
-          while (!staleSignal?.aborted && Date.now() - t0 < 3000) await sleep(10);
+          vi.advanceTimersByTime(20); // exactly one heartbeat: the job is dead → abort
+          await untilAborted(staleSignal!);
         }
         return t.run(a, c);
       } })),
