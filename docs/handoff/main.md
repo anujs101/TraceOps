@@ -1,4 +1,20 @@
-# Handoff: main (Phase 1 close-out done: G + H + I merged), 2026-11-22
+# Handoff: main (Phase 1 finished: README + CI), 2026-12-03
+
+## Phase 1 finish (2026-12-03)
+- **README.md, LICENSE (MIT), docs/assets/** (phase1-01/02 from the Nov 22 smoke, plus phase1-03-repair-fixed from the live run).
+- **CI** `.github/workflows/ci.yml`:
+  - Node 24, `npm ci`, `postgres:18.6` service, typecheck + tests in all 4 workspaces
+  - a native-binding check
+  - `.github/scripts/assert-no-skips.sh` fails the job on any failed, skipped or todo test, or if a workspace summary is missing
+  - Not yet run on GitHub (nothing pushed). Local dry run: node:24 linux/amd64 + postgres:18.6 containers, 80 s, 131/16/616/67, 0 skipped. The negative check (no DB URL → 91 skipped) fails as intended.
+  - Dry-run gotcha: macOS `tar` adds `._*` AppleDouble files, and vitest runs them as tests. Use `COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs`.
+- **Live S1 under v1.7** (`docs/runs/s1-20261203T051204Z`, DeepSeek). It ran the README Quickstart verbatim, with no workarounds.
+  - valid, `db_pool_exhaustion` high, validated after 1 repair round (round 0: 2×V3 in `timeline.2.event`; round 1: 0 violations), graded correct
+  - summary 545 chars, detection → report 37.2 s, 8 LLM calls, 0 errors, 56,372 in / 7,307 out tokens
+  - resolved normally after 70 s
+  - The compose DB now has 18 incidents.
+
+## Phase 1 close-out (2026-11-22)
 
 ## Done and verified
 - **`/verify` on main `2e0231f`** (Postgres up, `TRACEOPS_DATABASE_URL` inline): typecheck clean in all 4 workspaces; contracts 131/131, demo-service 16/16, app 616/616, web 67/67; 0 skipped. VERIFIED.
@@ -19,11 +35,11 @@
   - Screenshots: `~/TraceOps-video/screens/phase1-01-incident-list.png` and `phase1-02-investigation.png` (a validated run, 33.5 s detection → report).
 
 ## Done, not verified
-- "repair fixed" on real data. Every stored report predates v1.7, so `attempts = []`. No run has 2 attempts, and no screenshot of it exists. It is covered by jsdom tests only.
-- The runner's live path (G) and the ~450-char summary target (H): no live run yet (see `docs/known-gaps.md`).
+- ~~"repair fixed" on real data~~ and ~~the runner's live path (G)~~: both verified by the 2026-12-03 live run (above).
+- The ~450-char summary target (H): one data point, 545 chars.
 
 ## Not done
-- README.md and `.github/` CI (main-owned, next).
+- ~~README.md and `.github/` CI~~: done 2026-12-03, not pushed. CI on x64 is first proven by the real GitHub run after push.
 
 ## Deviations and proposals
 - `docs/proposals/summary-report-parsed-flag.md` (v1.8, PROPOSED, not applied):
