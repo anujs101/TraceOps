@@ -63,3 +63,23 @@ G, H and I are merged and verified on main: `/verify` typecheck clean x4, contra
   - The sidebar "Updated hh:mm:ss" has no UTC suffix.
   - The memory store has no `id` tie-break in its sorts.
 - **Sidebar off the list:** it is frozen once loaded, which is spec I's intent. It now retries every 10 s only while it has no data.
+
+## Added after the J merge (phase 2, 2026-12-03, `88aab5a`)
+- **[J, by design] A follow-up claimed while the episode's initial investigation is still running is unlinked.**
+  - `follows_investigation_id` is set once, at claim time, to the newest **completed** investigation of the episode (persistence.md §1 v1.8). If the initial one is still queued or running, the follow-up gets NULL and runs anyway: no waiting, no back-fill.
+  - This can happen with several workers, or when an incident opens and resolves before the initial job finishes.
+  - It does not happen in S1/S2: the initial investigation finishes about 37 s after detection, minutes before the resolve.
+  - Pinned by a test: `handler.test.ts` "claimed while the initial investigation is still running".
+  - The follow-up never reads its parent, so its report is unaffected. Only the UI/eval pairing loses the link. `pickConclusion` works on `started_at`, not on the link.
+- **[J, /code-review] Stale follow-up race between "rule pending" and the reopen write.** A follow-up is superseded only if `reopen_count` has already moved when it is claimed.
+  - If the rule goes pending again within `reopen_window_s` and the follow-up is claimed before the reopen is written, it runs with the "Resolved at" line while the incident is about to reopen.
+  - Its `started_at` then falls inside the new episode, so the new episode's follow-up may link to it, and `pickConclusion` counts it there.
+  - **Not hit by the eval protocol:** after the rollback the service stays healthy, so there is no reopen.
+  - A fix needs the episode boundary at claim time (a design change, v1.9 if ever).
+- **[J, /code-review] Baseline wording is chosen by `resolved_at`, not by window lengths.**
+  - An open incident investigated late (a manual re-run, or a retried auto job minutes after detection) still gets "(same length, immediately before)", which is false under v1.8.
+  - The `query_metric` tool description also still says "the equal period just before it", which a follow-up's system prompt contradicts.
+  - Both are left alone because the initial prompt and the tool schemas must stay byte-identical for the paired phase 2 eval (`docs/runs/EVAL-phase2.md`). Proposal after the eval.
+- **[J, fixed in `2ff69d5`] `supersedeJob` was not tied to the claim.** It now writes only for `status='running' AND attempts=$n`, like the queue's other job writes.
+- **[J, deferred] Runner §5.6 and the live S2 run** wait for session M's merge. Until then, `main`'s runner cannot produce `resolved_under_fault`, so every S2 run is scenario-invalid under v1.8.
+- **Until K merges, the web UI shows follow-up investigations as "manual"**: `IncidentPage.tsx` and `InvestigationPage.tsx` map anything other than `auto` to manual.
