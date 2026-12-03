@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { METRIC_TEMPLATES, ReportApi } from '@traceops/contracts';
 import type { Api, Incident, InvestigationRow, ReportRow } from '../api.ts';
 import { between, clock, dateTime, duration, elapsed, exact, formatWithUnit, offset } from '../lib/format.ts';
+import { conclude } from '../lib/conclusion.ts';
 import { useLoad, useNow } from '../lib/useLoad.ts';
 import { CATEGORY, Confidence, Proof, Severity, Status } from '../ui/Badge.tsx';
 import { Card, CardHeader } from '../ui/Card.tsx';
@@ -9,6 +10,8 @@ import { TopBar } from '../ui/Shell.tsx';
 import { ApiProblem, Empty, NotFound, Skeleton } from '../ui/States.tsx';
 
 type Row = { inv: InvestigationRow; report: ReportRow | null };
+
+const TRIGGER_LABEL: Record<InvestigationRow['trigger'], string> = { auto: 'Initial', followup: 'Follow-up after resolution', manual: 'Manual' };
 
 const unitOf = (query: string): string | null => (METRIC_TEMPLATES as Record<string, { unit: string }>)[query]?.unit ?? null;
 
@@ -45,6 +48,8 @@ export function IncidentPage({ api, id }: { api: Api; id: string }) {
     <main className="content content-narrow">
       <IncidentHead incident={i} />
 
+      {rows.data && <ConclusionCard rows={rows.data} incident={i} />}
+
       {latest && <LatestVerdict row={latest} incident={i} now={now} />}
 
       <Card aria-labelledby="h-invs">
@@ -61,7 +66,7 @@ export function IncidentPage({ api, id }: { api: Api; id: string }) {
         {rows.data && rows.data.length > 0 && (
           <div className="table-wrap">
             <table>
-              <thead><tr><th scope="col">Status</th><th scope="col">Started</th><th scope="col" className="hide-sm">Trigger</th><th scope="col" className="hide-sm">Model</th><th scope="col" className="r">Tool calls</th><th scope="col" className="r">Duration</th><th scope="col">Proof</th></tr></thead>
+              <thead><tr><th scope="col">Status</th><th scope="col">Started</th><th scope="col">Type</th><th scope="col" className="hide-sm">Model</th><th scope="col" className="r">Tool calls</th><th scope="col" className="r">Duration</th><th scope="col">Proof</th></tr></thead>
               <tbody>
                 {rows.data.map(({ inv, report }) => {
                   const d = inv.finished_at ? between(inv.started_at, inv.finished_at) : null;
@@ -69,7 +74,13 @@ export function IncidentPage({ api, id }: { api: Api; id: string }) {
                     <tr key={inv.id}>
                       <td><Status value={inv.status} /></td>
                       <td><a href={`#/investigations/${inv.id}`} className="num-cell" aria-label={`Investigation ${clock(inv.started_at)}: ${inv.status}, ${inv.tool_calls} tool calls`}>{clock(inv.started_at)}</a></td>
-                      <td className="hide-sm">{inv.trigger === 'auto' ? 'automatic' : 'manual'}</td>
+                      <td>
+                        <span data-testid={`trigger-${inv.id}`}>{TRIGGER_LABEL[inv.trigger]}</span>
+                        {inv.trigger === 'followup' && inv.follows_investigation_id && (() => {
+                          const target = rows.data!.find((r) => r.inv.id === inv.follows_investigation_id);
+                          return <span className="sub"> · follows <a href={`#/investigations/${inv.follows_investigation_id}`} data-testid={`follows-${inv.id}`}>{target ? `${TRIGGER_LABEL[target.inv.trigger].toLowerCase()} investigation ${clock(target.inv.started_at)}` : `investigation ${inv.follows_investigation_id.slice(0, 8)}`}</a></span>;
+                        })()}
+                      </td>
                       <td className="quiet hide-sm">{inv.model}</td>
                       <td className="r num-cell">{inv.tool_calls}</td>
                       <td className="r num-cell">{inv.status === 'running' ? <span className="tone-live">{elapsed(now - Date.parse(inv.started_at))}</span> : d !== null ? duration(d) : '—'}</td>
@@ -142,6 +153,25 @@ function LatestVerdict({ row, incident, now }: { row: Row; incident: Incident; n
       )}
       {ttr !== null && report && <span className="quiet">report <span className="num-cell">{duration(ttr)}</span> after detection</span>}
       <a href={`#/investigations/${inv.id}`} className="btn btn-quiet latest-open">Open the latest investigation</a>
+    </section>
+  );
+}
+
+/** The incident's conclusion over the latest episode (pickConclusion). The follow-up never saw the earlier report, so no wording implies it checked it. */
+function ConclusionCard({ rows, incident }: { rows: Row[]; incident: Incident }) {
+  const c = conclude(incident, rows);
+  if (!c) return null;
+  const parsed = ReportApi.safeParse(c.row.report!.report);
+  const top = parsed.success ? parsed.data.hypotheses[0] : undefined;
+  const label = (k: string) => CATEGORY[k] ?? k;
+  return (
+    <section className="card latest" aria-label="Conclusion" data-testid="conclusion">
+      <span className="latest-label">Conclusion</span>
+      {c.revised && <p className="revised" role="status" data-testid="revised-banner" style={{ width: '100%', margin: 0, fontWeight: 600 }}>Revised after recovery: {label(c.revised.from)} → {label(c.revised.to)}</p>}
+      {top ? <><span className="hyp-name" data-testid="conclusion-category">{label(top.category)}</span><Confidence value={top.confidence} /></> : <span className="hyp-name">Report has no readable hypothesis</span>}
+      <Proof row={c.row.report} />
+      <span className="quiet">from the {TRIGGER_LABEL[c.row.inv.trigger].toLowerCase()} investigation at {clock(c.row.inv.started_at)}</span>
+      <a href={`#/investigations/${c.row.inv.id}`} className="btn btn-quiet latest-open">Open this investigation</a>
     </section>
   );
 }
