@@ -52,3 +52,13 @@ Added `test/investigator/prompt-snapshot.test.ts` with 4 snapshots: `buildSystem
   - **pinned known gap:** if the initial investigation is still running, the follow-up runs unlinked (NULL), with no waiting
   - a previous-episode investigation is never chosen as the parent
 - Full app suite: 639 passed. Typecheck clean.
+
+## Step 5: the prompt line (14:49)
+- `buildUserMessage` adds `Resolved at <resolved_at>.` right after "Started at …, detected at …", only when `resolved_at` is non-null.
+- `windowsSection(w, resolved)`: when resolved, the baseline note reads "(immediately before; anchored to detection, so shorter than the incident window)". The open text is unchanged. No other prompt change.
+- **Red→green:** 3 new tests failed before the change (`3 failed | 72 passed`) and passed after it, 75/75 investigator tests with `CI=1`:
+  - the line appears exactly once, right after the Started line
+  - the report message inherits it once
+  - the baseline wording changes only when resolved
+- The step-1 snapshots, taken on main, still pass unchanged: the `.snap` file is untouched (`git status` shows no snapshot diff).
+- Full app suite: 643 passed. Typecheck exit 0.

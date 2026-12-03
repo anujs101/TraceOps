@@ -23,7 +23,7 @@ export function buildSystemPrompt(incident: Incident, investigationStart: string
     ...(Object.entries(TOOL_DESCRIPTIONS) as [ToolName, string][]).map(([n, d]) => `- ${n}: ${d}`),
     'The service is fixed by the incident; you never pass it.',
     '',
-    windowsSection(w),
+    windowsSection(w, incident.resolved_at !== null),
     '',
     `Budget: at most ${INVESTIGATION_BUDGET.maxToolCalls} tool calls and ${INVESTIGATION_BUDGET.durationMs / 60_000} minutes. When a tool returns budget_exhausted, stop calling tools and write your conclusion.`,
     STRATEGY,
@@ -73,11 +73,17 @@ export const STRATEGY = [
   BUDGET_RULES,
 ].join('\n');
 
-function windowsSection(w: InvestigationWindows): string {
+/**
+ * v1.8 (detection.md §6): the baseline is anchored to detection. For an open incident that is still
+ * "same length" (within ~1 s); for a resolved one (a follow-up) it is shorter, so that wording would
+ * be false. Only the resolved text differs; the open text is byte-identical to v1.7.
+ */
+function windowsSection(w: InvestigationWindows, resolved: boolean): string {
+  const baselineNote = resolved ? '(immediately before; anchored to detection, so shorter than the incident window)' : '(same length, immediately before)';
   return [
     'Windows (UTC):',
     `- "incident" = ${w.incident.start} .. ${w.incident.end} (2 minutes before the incident started, up to now)`,
-    `- "baseline" = ${w.baseline.start} .. ${w.baseline.end} (same length, immediately before)`,
+    `- "baseline" = ${w.baseline.start} .. ${w.baseline.end} ${baselineNote}`,
     `- allowed range for explicit {start,end} windows: ${w.allowed.start} .. ${w.allowed.end}; end > start; at most 60 minutes long`,
     'Known ingestion lag: both backends ingest with a delay of a few seconds, so the last ~10 seconds of the incident window may be incomplete. A drop to zero or missing points at the very end is not by itself evidence of recovery.',
   ].join('\n');
@@ -96,6 +102,8 @@ export function buildUserMessage(incident: Incident): string {
   return [
     `Incident ${incident.id} on service "${incident.service}" (group ${incident.group}, severity ${incident.severity}).`,
     `Started at ${incident.started_at}, detected at ${incident.detected_at}.`,
+    // v1.8 (detection.md §4): the follow-up's only extra input, a detector fact. Absent while open.
+    ...(incident.resolved_at !== null ? [`Resolved at ${incident.resolved_at}.`] : []),
     'Detection rules that fired:',
     triggers,
     'Investigate.',
