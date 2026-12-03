@@ -29,6 +29,15 @@ beforeAll(async () => {
   store.putInvestigation({ ...(await store.getInvestigation(INV_VALIDATED))!, id: EMPTY_INV, incident_id: EMPTY_INCIDENT });
   const ok = (await store.getReport(INV_VALIDATED))!;
   store.reports.set(EMPTY_INV, { ...ok, investigation_id: EMPTY_INV, report: { ...(ok.report as object), hypotheses: [] } });
+  // report_parsed cases the old validation heuristic got wrong: unparseable but marked passed, and parseable with zero hypotheses but failed
+  for (const [inc, inv, svc, day, patch] of [
+    ['inc_unparsed_passed', '00000000-0000-4000-8000-00000000f001', 'unparsed-passed-svc', '2026-01-03', { report: { nonsense: true }, validation: 'passed' as const }],
+    ['inc_empty_failed', '00000000-0000-4000-8000-00000000f002', 'empty-failed-svc', '2026-01-04', { report: { ...(ok.report as object), hypotheses: [] }, validation: 'failed' as const }],
+  ] as const) {
+    store.addIncident({ ...S1_INCIDENT, id: inc, service: svc, detected_at: `${day}T00:00:00.000Z` });
+    store.putInvestigation({ ...(await store.getInvestigation(INV_VALIDATED))!, id: inv, incident_id: inc });
+    store.reports.set(inv, { ...ok, investigation_id: inv, ...patch });
+  }
 });
 afterEach(() => { cleanup(); window.location.hash = ''; });
 
@@ -41,7 +50,7 @@ function counted() {
 }
 
 describe('incident list (summary endpoint)', () => {
-  it('renders every row when one report is malformed; only that row says "report unreadable"', async () => {
+  it('renders every row when one report is malformed; that row says "report unreadable" and a good row does not', async () => {
     window.location.hash = '#/';
     render(<App api={apiOver(store)} />);
     const bad = await screen.findByTestId(`inc-${BAD_INCIDENT}`);
@@ -57,6 +66,16 @@ describe('incident list (summary endpoint)', () => {
     const row = await screen.findByTestId(`inc-${EMPTY_INCIDENT}`);
     expect(row.textContent).toMatch(/No hypothesis/);
     expect(row.textContent).not.toMatch(/Report unreadable/);
+  });
+
+  it('uses report_parsed, not the validation result: unparseable-but-passed is unreadable, parseable-but-failed with no hypothesis is not', async () => {
+    window.location.hash = '#/';
+    render(<App api={apiOver(store)} />);
+    const unparsed = await screen.findByTestId('inc-inc_unparsed_passed');
+    expect(within(unparsed).getByText('Report unreadable')).toBeTruthy();
+    const empty = screen.getByTestId('inc-inc_empty_failed');
+    expect(empty.textContent).toMatch(/No hypothesis/);
+    expect(empty.textContent).not.toMatch(/Report unreadable/);
   });
 
   it('costs one request per poll (no per-incident reads)', async () => {

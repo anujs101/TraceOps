@@ -9,7 +9,7 @@
  *  - INV_FAILED:      failed (LLM auth error, no report)
  *  - INV_RUNNING:     running (no report yet; cancel is allowed)
  */
-import { deriveStats } from '@traceops/contracts';
+import { deriveStats, type Incident } from '@traceops/contracts';
 import { LlmError, RecordingProvider, toLlmCallRow, type LlmCallRecord } from '../../llm/index.ts';
 import { makeInvestigate } from '../../investigator/investigate.ts';
 import { fixtureCreateTools, S1_INCIDENT, S1_INVESTIGATION_START } from '../../investigator/dev/fixture-tools.ts';
@@ -25,7 +25,7 @@ export const INV_RUNNING = '00000000-0000-4000-8000-0000000000b4';
 const MODEL = 'scripted-fixture';
 
 /** The tool calls a good investigation makes; evidence ids follow this order (ev_1..ev_8). */
-const TOOL_TURNS: Step[] = [
+export const TOOL_TURNS: Step[] = [
   { kind: 'chat', toolCalls: [{ name: 'query_metric', args: { metric: 'latency_p95', window: 'incident' } }] },
   { kind: 'chat', toolCalls: [
     { name: 'query_metric', args: { metric: 'pool_used', window: 'incident' } },
@@ -48,7 +48,7 @@ const TOOL_TURNS_WITH_REJECTED_CALL: Step[] = [
   TOOL_TURNS.at(-1)!,
 ];
 
-function s1Report() {
+export function s1Report() {
   const m = (metric: string) => queryMetricOutput(metric) as any;
   const lat = m('latency_p95'), used = m('pool_used'), max = m('pool_max'), pend = m('pool_pending'), elu = m('eventloop_utilization');
   const logs = searchLogsOutput(5) as any;
@@ -105,7 +105,7 @@ function s1Report() {
 }
 
 /** Deliberately broken: a bare number (V3) and a high-confidence hypothesis backed by metrics only (V5). */
-function brokenReport() {
+export function brokenReport() {
   const r = s1Report();
   return {
     ...r,
@@ -114,18 +114,21 @@ function brokenReport() {
   };
 }
 
-async function run(store: MemoryStore, id: string, steps: Step[]): Promise<void> {
-  const startedAt = S1_INVESTIGATION_START;
+export type RunOpts = { incident?: Incident; startedAt?: string; trigger?: InvestigationRow['trigger']; follows?: string | null };
+
+export async function run(store: MemoryStore, id: string, steps: Step[], o: RunOpts = {}): Promise<void> {
+  const incident = o.incident ?? S1_INCIDENT;
+  const startedAt = o.startedAt ?? S1_INVESTIGATION_START;
   const records: LlmCallRecord[] = [];
   const provider = new RecordingProvider(new ScriptedProvider(steps, { model: MODEL }), { record: (r) => records.push(r) });
   const base = Date.parse(startedAt);
   const row: InvestigationRow = {
-    id, incident_id: S1_INCIDENT.id, job_id: null, status: 'running', trigger: id === INV_VALIDATED ? 'auto' : 'manual', model: MODEL,
-    started_at: startedAt, finished_at: null, tool_calls: 0, cancel_requested: false, error: null, follows_investigation_id: null,
+    id, incident_id: incident.id, job_id: null, status: 'running', trigger: o.trigger ?? (id === INV_VALIDATED ? 'auto' : 'manual'), model: MODEL,
+    started_at: startedAt, finished_at: null, tool_calls: 0, cancel_requested: false, error: null, follows_investigation_id: o.follows ?? null,
   };
   store.putInvestigation(row);
   const out = await makeInvestigate({ pacing: null, sleep: async () => {} })({ // scripted provider: no TPM budget
-    investigationId: id, incident: S1_INCIDENT, investigationStart: startedAt, provider,
+    investigationId: id, incident, investigationStart: startedAt, provider,
     createTools: fixtureCreateTools({ now: () => base + 2000 }).create,
     evidence: store.evidenceSink(id), reports: store.reportSink(id),
     isCancelled: async () => false, prometheusUrl: 'http://fixture.invalid', lokiUrl: 'http://fixture.invalid',

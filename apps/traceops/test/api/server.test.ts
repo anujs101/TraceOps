@@ -5,6 +5,7 @@ import { Evidence, Incident, LlmCall } from '@traceops/contracts';
 import { MemoryStore } from '../../src/api/memory-store.ts';
 import { startApi } from '../../src/api/server.ts';
 import { INV_FAILED, INV_RUNNING, INV_UNVALIDATED, INV_VALIDATED, seedS1 } from '../../src/api/dev/seed-s1.ts';
+import { FOLLOWUP_AGREES, FOLLOWUP_REVISED, seedFollowup } from '../../src/api/dev/seed-followup.ts';
 import { S1_INCIDENT } from '../investigator/fakes.ts';
 
 let server: Server;
@@ -169,5 +170,44 @@ describe('hardening', () => {
       const text = await r.text();
       expect(text).toBe('{"error":"internal"}');
     } finally { await new Promise<void>((r) => s.close(() => r())); }
+  });
+});
+
+describe('phase 2 follow-up seed (real investigate() over S1 fixtures)', () => {
+  it('stores the follow-up trigger and the link to the initial investigation, newest first', async () => {
+    const s = new MemoryStore();
+    await seedFollowup(s);
+    const invs = await s.listInvestigations(FOLLOWUP_REVISED.incident);
+    expect(invs.map((r) => [r.id, r.trigger, r.follows_investigation_id])).toEqual([
+      [FOLLOWUP_REVISED.followup, 'followup', FOLLOWUP_REVISED.initial],
+      [FOLLOWUP_REVISED.initial, 'auto', null],
+    ]);
+  });
+
+  it('revised pair: failed db_pool_exhaustion then validated cpu_saturation; the list summary reports report_parsed true', async () => {
+    const s = new MemoryStore();
+    await seedFollowup(s);
+    expect((await s.getReport(FOLLOWUP_REVISED.initial))!.validation).toBe('failed');
+    expect((await s.getReport(FOLLOWUP_REVISED.followup))!.validation).toBe('passed');
+    const row = (await s.listIncidentSummaries()).find((x) => x.incident.id === FOLLOWUP_REVISED.incident)!;
+    expect(row.investigation_count).toBe(2);
+    expect(row.latest_report).toMatchObject({ validation: 'passed', report_parsed: true });
+    expect(row.latest_report!.top_hypothesis).toMatchObject({ category: 'cpu_saturation' });
+  });
+
+  it('agreeing pair: the follow-up has the same top category as the initial report', async () => {
+    const s = new MemoryStore();
+    await seedFollowup(s);
+    const row = (await s.listIncidentSummaries()).find((x) => x.incident.id === FOLLOWUP_AGREES.incident)!;
+    expect(row.latest_report!.top_hypothesis).toMatchObject({ category: 'db_pool_exhaustion' });
+    expect((await s.getReport(FOLLOWUP_AGREES.initial))!.validation).toBe('failed');
+  });
+
+  it('report_parsed is false for a report that does not parse and true for one that does', async () => {
+    const s = new MemoryStore();
+    await seedFollowup(s);
+    s.reports.set(FOLLOWUP_REVISED.followup, { ...(await s.getReport(FOLLOWUP_REVISED.followup))!, report: { nonsense: true } });
+    const row = (await s.listIncidentSummaries()).find((x) => x.incident.id === FOLLOWUP_REVISED.incident)!;
+    expect(row.latest_report).toMatchObject({ report_parsed: false, top_hypothesis: null });
   });
 });
