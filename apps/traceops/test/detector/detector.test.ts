@@ -119,6 +119,62 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
     expect(list[0]).toMatchObject({ status: 'open', reopen_count: 0 });
   });
 
+  describe('resolve + follow-up enqueue are one transaction (v1.8, detection.md §4)', () => {
+    const toResolve: [Mode, Mode][] = [BL, BL, OKS, OKS, OKS, OKS]; // resolved at tick 5
+
+    it('a resolve writes exactly one follow-up job, keyed with the current reopen_count', async () => {
+      const prom = new FixtureProm(); const d = make(prom);
+      await drive(d, prom, toResolve);
+      const [inc] = await store.listIncidents();
+      expect(inc).toMatchObject({ status: 'resolved', resolved_at: iso(5), reopen_count: 0 });
+      expect((await jobs()).map((j) => [j.idempotency_key, j.status])).toEqual([
+        [`incident:${inc!.id}:auto`, 'queued'], [`incident:${inc!.id}:followup:0`, 'queued']]);
+      // more OK ticks resolve nothing more and enqueue nothing more
+      await drive(d, prom, [OKS, OKS], 6);
+      expect(await jobs()).toHaveLength(2);
+      expect(await new IncidentManager(db.pool).resolve(inc!.service, inc!.group, iso(8))).toBeNull();
+      expect(await jobs()).toHaveLength(2);
+    });
+
+    it('a retried resolve transaction still writes one follow-up job (a failed transaction leaves the incident open)', async () => {
+      let fail = false;
+      // the follow-up INSERT runs, then the transaction fails: both must roll back together
+      const mgr = new IncidentManager(db.pool, async (q, id, key) => {
+        const r = await enqueueJob(q, id, key);
+        if (fail && key.includes(':followup:')) throw new Error('commit boom');
+        return r;
+      });
+      const prom = new FixtureProm(); const d = make(prom, mgr);
+      await drive(d, prom, [BL, BL, OKS, OKS, OKS]);
+      fail = true;
+      await drive(d, prom, [OKS], 5); // the resolve write fails
+      expect((await store.listIncidents())[0]).toMatchObject({ status: 'open', resolved_at: null });
+      expect(await jobs()).toHaveLength(1);
+      fail = false;
+      await drive(d, prom, [OKS], 6); // retried on the next tick
+      const [inc] = await store.listIncidents();
+      expect(inc).toMatchObject({ status: 'resolved', resolved_at: iso(6) });
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual([`incident:${inc!.id}:auto`, `incident:${inc!.id}:followup:0`]);
+    });
+
+    it('the enqueue is idempotent on the key: repeating it in the same episode adds no job', async () => {
+      const prom = new FixtureProm(); const d = make(prom);
+      await drive(d, prom, toResolve);
+      const [inc] = await store.listIncidents();
+      expect(await enqueueJob(db.pool, inc!.id, `incident:${inc!.id}:followup:0`)).toBeNull();
+      expect(await jobs()).toHaveLength(2);
+    });
+
+    it('after a reopen, the next resolve enqueues :followup:1', async () => {
+      const prom = new FixtureProm(); const d = make(prom);
+      await drive(d, prom, [...toResolve, BL, BL, OKS, OKS, OKS, OKS]); // reopen at 6-7, resolved again at 11
+      const [inc] = await store.listIncidents();
+      expect(inc).toMatchObject({ status: 'resolved', reopen_count: 1, resolved_at: iso(11) });
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual([
+        `incident:${inc!.id}:auto`, `incident:${inc!.id}:followup:0`, `incident:${inc!.id}:reopen:1`, `incident:${inc!.id}:followup:1`]);
+    });
+  });
+
   describe('reopen (reopen_window_s = 300)', () => {
     const resolveAt = async (prom: FixtureProm, d: Detector) => {
       await drive(d, prom, [BL, BL, OKS, OKS, OKS, OKS]); // resolved at tick 5
@@ -140,7 +196,8 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       expect(orig!.first_started_at).toBe(iso(0));
       // detection.md §6: windows follow the current episode, not the quiet gap
       expect(deriveWindows(list[0]!, iso(12)).incident.start).toBe(new Date(T0 + 10 * 15_000 - 120_000).toISOString());
-      expect((await jobs()).map((j) => j.idempotency_key)).toEqual([`incident:${orig!.id}:auto`, `incident:${orig!.id}:reopen:1`]);
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual(
+        [`incident:${orig!.id}:auto`, `incident:${orig!.id}:followup:0`, `incident:${orig!.id}:reopen:1`]); // v1.8: the resolve enqueued a follow-up
     });
 
     it('a second reopen increments again and enqueues :reopen:2', async () => {
@@ -150,7 +207,7 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       const [inc] = await store.listIncidents();
       expect(inc).toMatchObject({ status: 'open', reopen_count: 2, first_started_at: iso(0), started_at: iso(12) });
       expect((await jobs()).map((j) => j.idempotency_key)).toEqual(
-        [`incident:${inc!.id}:auto`, `incident:${inc!.id}:reopen:1`, `incident:${inc!.id}:reopen:2`]);
+        [`incident:${inc!.id}:auto`, `incident:${inc!.id}:followup:0`, `incident:${inc!.id}:reopen:1`, `incident:${inc!.id}:followup:1`, `incident:${inc!.id}:reopen:2`]);
     });
 
     it('reopen + enqueue are one transaction: a failed enqueue leaves the incident resolved, the next tick reopens it', async () => {
@@ -161,12 +218,13 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       fail = true;
       await drive(d, prom, [BL, BL], 6); // fires again; the reopen write fails
       expect((await store.listIncidents())[0]).toMatchObject({ status: 'resolved', reopen_count: 0, started_at: iso(0) });
-      expect(await jobs()).toHaveLength(1);
+      expect(await jobs()).toHaveLength(2); // :auto and the v1.8 :followup:0, no reopen job
       fail = false;
       await drive(d, prom, [BL], 8);
       const [inc] = await store.listIncidents();
       expect(inc).toMatchObject({ status: 'open', reopen_count: 1, started_at: iso(6), detected_at: iso(7) });
-      expect((await jobs()).map((j) => j.idempotency_key)).toEqual([`incident:${inc!.id}:auto`, `incident:${inc!.id}:reopen:1`]);
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual(
+        [`incident:${inc!.id}:auto`, `incident:${inc!.id}:followup:0`, `incident:${inc!.id}:reopen:1`]);
     });
 
     it('firing after the window opens a NEW incident with its own job', async () => {
@@ -177,7 +235,9 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       const list = await store.listIncidents();
       expect(list).toHaveLength(2);
       expect(list.map((i) => i.status).sort()).toEqual(['open', 'resolved']);
-      expect((await jobs()).map((j) => j.idempotency_key).sort()).toEqual(list.map((i) => `incident:${i.id}:auto`).sort());
+      const resolved = list.find((i) => i.status === 'resolved')!;
+      expect((await jobs()).map((j) => j.idempotency_key).sort()).toEqual(
+        [...list.map((i) => `incident:${i.id}:auto`), `incident:${resolved.id}:followup:0`].sort());
     });
   });
 
@@ -237,7 +297,7 @@ describe.skipIf(!DB_URL)('detector against real Postgres (fixture-backed Prometh
       await drive(d, prom, [OKS], 5); // 4th OK → ok
       const [inc] = await store.listIncidents();
       expect(inc).toMatchObject({ status: 'resolved', detected_at: iso(1), started_at: iso(0), resolved_at: iso(5) });
-      expect(await jobs()).toHaveLength(1);
+      expect((await jobs()).map((j) => j.idempotency_key)).toEqual([`incident:${inc!.id}:auto`, `incident:${inc!.id}:followup:0`]);
     });
 
     it('a rule that recovers and re-fires while its sibling keeps firing never loses a trigger or downgrades severity', async () => {

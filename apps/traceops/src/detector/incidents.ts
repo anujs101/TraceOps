@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import type { Incident } from '@traceops/contracts';
 import { withTransaction, type Queryable } from '../db/pool.ts';
-import { autoJobKey, enqueueJob, reopenJobKey } from '../queue/enqueue.ts';
+import { autoJobKey, enqueueJob, followupJobKey, reopenJobKey } from '../queue/enqueue.ts';
 
 export type TriggerEntry = Incident['trigger'][number];
 export type Severity = Incident['severity'];
@@ -102,12 +102,21 @@ export class IncidentManager {
     });
   }
 
-  /** Resolve the open incident of this group, if any. Returns its id. */
+  /**
+   * Resolve the open incident of this group, if any, and enqueue its follow-up
+   * `incident:<id>:followup:<reopen_count>` in the same transaction (detection.md §4, v1.8).
+   * A retried transaction repeats the same count, so the key stays idempotent. Returns the id.
+   */
   async resolve(service: string, group: string, at: string): Promise<string | null> {
-    const r = await this.pool.query(
-      `UPDATE incidents SET status = 'resolved', resolved_at = $2 WHERE fingerprint = $1 AND status = 'open' RETURNING id`,
-      [fingerprintOf(service, group), at]);
-    return r.rows[0]?.id ?? null;
+    return withTransaction(this.pool, async (c) => {
+      const r = await c.query(
+        `UPDATE incidents SET status = 'resolved', resolved_at = $2 WHERE fingerprint = $1 AND status = 'open' RETURNING id, reopen_count`,
+        [fingerprintOf(service, group), at]);
+      const row = r.rows[0];
+      if (!row) return null;
+      await this.enqueue(c, row.id, followupJobKey(row.id, row.reopen_count));
+      return row.id as string;
+    });
   }
 
   /** Groups that have an open incident (used to seed state after a restart). */

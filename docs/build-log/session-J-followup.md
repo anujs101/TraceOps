@@ -14,3 +14,14 @@ Postgres is up. `npm test -w @traceops/app` with `TRACEOPS_DATABASE_URL` set: 61
 
 ## Step 1: snapshot of the initial prompt (14:45)
 Added `test/investigator/prompt-snapshot.test.ts` with 4 snapshots: `buildSystemPrompt`, `buildUserMessage`, `buildReportSystemPrompt` and `buildReportUserMessage`, all for the open S1 incident. They were written against main's unchanged `prompt.ts`, and the `.snap` is committed. Re-run with `CI=1`: 5/5 pass.
+
+## Step 2: resolve enqueues the follow-up (14:46)
+- Added `followupJobKey` in `src/queue/enqueue.ts`.
+- `IncidentManager.resolve` now runs in `withTransaction`: UPDATE … RETURNING id, reopen_count, then enqueue `:followup:<reopen_count>`. `detector.ts` is unchanged.
+- **Red→green:** 4 new tests in `test/detector/detector.test.ts` (resolve + follow-up enqueue block). They failed before the change (`4 failed | 26 passed`) and pass after it:
+  - one job per resolve
+  - a failed transaction rolls back both writes, and the retry writes one job
+  - the key is idempotent
+  - the reopen → `:followup:1` path
+- 5 older tests assert the exact job list, so they now also expect the v1.8 `:followup:<n>` job. Only those expectations changed, nothing else in the tests.
+- Detector + queue: 103/103 pass.
