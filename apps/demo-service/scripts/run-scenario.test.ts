@@ -16,6 +16,8 @@ describe('resolvedUnderFault', () => {
     expect(resolvedUnderFault('S2', undefined, tRollbackS)).toBeNull());
   it('S2: no rollback time → null', () => expect(resolvedUnderFault('S2', '2026-12-04T10:09:00.000Z', null)).toBeNull());
   it('S1 → null', () => expect(resolvedUnderFault('S1', '2026-12-04T10:09:00.000Z', tRollbackS)).toBeNull());
+  it('S2: resolved and rolled back in the same second, resolve first → true (rollback time kept to the ms)', () =>
+    expect(resolvedUnderFault('S2', '2026-12-04T10:10:05.300Z', Date.parse('2026-12-04T10:10:05.800Z') / 1000)).toBe(true));
 });
 
 type Row = { incident: Pick<Incident, 'id' | 'service' | 'detected_at' | 'status' | 'resolved_at'> };
@@ -32,10 +34,13 @@ describe('findRunIncident', () => {
 });
 
 describe('followupsDone', () => {
-  const inv = (trigger: string, status: string) => ({ trigger, status });
-  it('false with no follow-up yet', () => expect(followupsDone([inv('auto', 'completed')])).toBe(false));
+  const resolvedAt = '2026-12-04T10:10:00.000Z';
+  const inv = (trigger: string, status: string, started_at = '2026-12-04T10:10:05.000Z') => ({ trigger, status, started_at });
+  it('false with no follow-up yet', () => expect(followupsDone([inv('auto', 'completed', '2026-12-04T10:01:00.000Z')], resolvedAt)).toBe(false));
   it('false while any investigation runs', () =>
-    expect(followupsDone([inv('auto', 'completed'), inv('followup', 'running')])).toBe(false));
-  it('true once a follow-up exists and nothing runs', () =>
-    expect(followupsDone([inv('auto', 'completed'), inv('followup', 'failed')])).toBe(true));
+    expect(followupsDone([inv('auto', 'completed'), inv('followup', 'running')], resolvedAt)).toBe(false));
+  it('true once a follow-up of this episode exists and nothing runs', () =>
+    expect(followupsDone([inv('auto', 'completed'), inv('followup', 'failed')], resolvedAt)).toBe(true));
+  it('false when the only follow-up started before the latest resolve (an earlier episode)', () =>
+    expect(followupsDone([inv('auto', 'completed', '2026-12-04T10:01:00.000Z'), inv('followup', 'completed', '2026-12-04T10:05:00.000Z')], resolvedAt)).toBe(false));
 });

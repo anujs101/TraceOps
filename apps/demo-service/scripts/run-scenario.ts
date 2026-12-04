@@ -17,7 +17,7 @@
  * the incident's resolved_at < the rollback time (scenario-db-pool.md v1.8); S1 records null.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PORTS, renderPromql, scenarioValid, SERVICE, type Incident, type MetricName, type Scenario, type SignalSummary } from '@traceops/contracts';
@@ -37,6 +37,7 @@ const LOW_STOCK_SHARE = 0.02;
 const DROP_RPS = 6;
 // v1.8 step 4: until resolved, >= 60 s, cap 8 min (the contract value; M measured S2 drop -> resolved at
 // 14-120 s, docs/runs/MEASURE.md, so the cap is not reached in a normal S2 run). M's DROP_S env no longer applies.
+if (process.env.DROP_S !== undefined) throw new Error('DROP_S is no longer read: since v1.8 (spec J §5.6) the drop lasts until the incident resolves (>= 60 s, cap 480 s). Unset it.');
 const DROP_MIN_S = 60;
 const DROP_CAP_S = 480;
 const ROLLBACK_CAP_S = 300; // v1.8 step 5: at most 5 min
@@ -110,7 +111,7 @@ async function untilResolved(sinceIso: string, minS: number, capS: number, label
   const t0 = Date.now();
   let inc: RunIncident | undefined;
   for (;;) {
-    inc = await runIncident(sinceIso);
+    inc = (await runIncident(sinceIso)) ?? inc; // an API blip on the last poll keeps the incident already seen
     const el = (Date.now() - t0) / 1000;
     if ((inc?.status === 'resolved' && el >= minS) || el >= capS) break;
     await sleep(API_POLL_S);
@@ -228,11 +229,12 @@ async function main() {
 
     // 5. roll back to FAULT=none, 1.0.0 at 6 rps until resolved, at most 5 min
     log('rollback: FAULT=none SERVICE_VERSION=1.0.0');
-    const tRollback = now();
+    const tRollback = Date.now() / 1000; // to the ms: compared with the incident's ms-precision resolved_at
     await stopApp(app);
     app = startApp({ FAULT: 'none', SERVICE_VERSION: '1.0.0' }, appLog);
     await waitHealthy();
-    if (inc?.status !== 'resolved') inc = await untilResolved(sinceIso, 0, ROLLBACK_CAP_S, 'rollback');
+    if (inc === undefined) log('no incident for this run: the run is already invalid, skipping the rollback wait');
+    else if (inc.status !== 'resolved') inc = await untilResolved(sinceIso, 0, ROLLBACK_CAP_S, 'rollback');
 
     // 6. wait until the incident's follow-up investigations have finished, at most 4 min
     let invs: InvRow[] = [];
@@ -240,10 +242,10 @@ async function main() {
       const t0 = Date.now();
       for (;;) {
         invs = await apiGet<InvRow[]>(`/incidents/${inc.id}/investigations`).catch(() => invs);
-        if (followupsDone(invs) || (Date.now() - t0) / 1000 >= FOLLOWUP_CAP_S) break;
+        if (followupsDone(invs, inc.resolved_at!) || (Date.now() - t0) / 1000 >= FOLLOWUP_CAP_S) break;
         await sleep(API_POLL_S);
       }
-      log(`follow-ups: ${followupsDone(invs) ? 'finished' : `not finished within ${FOLLOWUP_CAP_S}s`} after ${Math.round((Date.now() - t0) / 1000)}s`);
+      log(`follow-ups: ${followupsDone(invs, inc.resolved_at!) ? 'finished' : `not finished within ${FOLLOWUP_CAP_S}s`} after ${Math.round((Date.now() - t0) / 1000)}s`);
     }
     load.stop();
     const tEnd = now();
@@ -303,13 +305,17 @@ export function findRunIncident(rows: { incident: RunIncident }[], sinceIso: str
     .filter((i) => i.service === SERVICE && Date.parse(i.detected_at) >= since)
     .sort((x, y) => Date.parse(y.detected_at) - Date.parse(x.detected_at))[0];
 }
-/** Step 6 is over once a follow-up investigation exists and none of the incident's investigations runs. */
-export function followupsDone(invs: { trigger: string; status: string }[]): boolean {
-  return invs.some((i) => i.trigger === 'followup') && invs.every((i) => i.status !== 'running');
+/** Step 6 is over once a follow-up of this episode (started at/after the latest resolve) exists and none of the
+ * incident's investigations runs. A queued, unclaimed follow-up has no row yet, so this keeps waiting for it. */
+export function followupsDone(invs: { trigger: string; status: string; started_at: string }[], resolvedAtIso: string): boolean {
+  const since = Date.parse(resolvedAtIso);
+  return invs.some((i) => i.trigger === 'followup' && Date.parse(i.started_at) >= since) && invs.every((i) => i.status !== 'running');
 }
 
 // Run main() only when executed (tsx scripts/run-scenario.ts), not when the test imports the helpers.
-if (process.argv[1] && path.resolve(process.argv[1]) === path.join(HERE, 'run-scenario.ts')) {
+// realpath on both sides: argv[1] keeps symlinks as typed (e.g. /tmp vs /private/tmp on macOS), HERE does not.
+const realOrSelf = (p: string) => { try { return realpathSync(p); } catch { return p; } };
+if (process.argv[1] && realOrSelf(path.resolve(process.argv[1])) === realOrSelf(path.join(HERE, 'run-scenario.ts'))) {
   main().catch((e) => {
     console.error(e);
     process.exit(2);

@@ -96,3 +96,12 @@ Added `test/investigator/prompt-snapshot.test.ts` with 4 snapshots: `buildSystem
 ## Step 3: screenshot (0813c4f)
 - `docs/assets/phase2-followup.png`: the incident page on live Postgres data (headless Chromium, cached Playwright build, no dependency added).
 - The seed screenshots are unchanged.
+
+## Review fixes (fix/J-runner, main session, 2026-12-04)
+contract-guardian: MERGE OK (0 blockers). /code-review: 4 important, 2 nits, all fixed:
+- `tRollback` is kept to the ms (it was floored to the second, so a resolve in the same second before the rollback read as not under the fault); test added.
+- The `main()` entry guard compares realpaths: through a symlinked path (/tmp → /private/tmp) it skipped `main()` and exited 0.
+- `followupsDone(invs, resolved_at)` counts only follow-ups started at/after the latest resolve (an earlier episode's follow-up no longer ends step 6); test added, red first.
+- A set `DROP_S` now fails at startup; `measure/run-matrix.sh` no longer passes it and is marked stale (needs the API, rolls back); `measure/onsets-cli.ts` ends the replay at `times.tDropEnd` when the summary has it.
+- Nits: `untilResolved` keeps the last incident seen if the final poll fails; no rollback wait when no incident was ever found.
+demo-service 62 → 64.
