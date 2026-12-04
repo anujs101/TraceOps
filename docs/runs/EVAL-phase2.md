@@ -76,7 +76,7 @@ Finer metric resolution (plan item 1). It is gated by a separate no-LLM measurem
 The follow-up did not move S2's top hypothesis: **0/5** S2 follow-ups put `cpu_saturation` on top, and so did 0/5 initial reports. Following the pre-registered rule, no prompt, threshold or protocol change is made in response within phase 2.
 
 ### How it ran
-- **Commit:** `a7461bb` (main), the same commit for all 10 runs, with no code or prompt changes between runs. `LLM_PROVIDER=deepseek`; model `deepseek-flash`.
+- **Commit:** `a7461bb` (main), the same commit for all 10 runs, with no code or prompt changes between runs. During run 1 (18:07Z), main moved to `7803083`. That commit is not from this job and adds only `docs/proposals/phase3-scenario-breadth.md`, so it is docs-only and did not change the code under test. `LLM_PROVIDER=deepseek`; model `deepseek-flash`.
 - **Protocol:** `scenario-db-pool.md` v1.8 via `npm run scenario -w apps/demo-service -- S1|S2` (the J runner). It was sequential and unattended, wrapped in `caffeinate -i`.
 - **App:** one TraceOps app process (`npm run start:env -w @traceops/app`, compose Postgres) served all 10 runs and was healthy throughout.
 - **Preconditions** (checked at 18:02Z):
