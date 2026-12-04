@@ -183,6 +183,25 @@ All 12 runs passed the validity gate. Detection to report took 30–35 s, with 5
 
 **Phase 2 measurement (session M, no LLM, 2026-12-03).** 8 live runs: S2 at 5 s and 1 s export, and S1 at 1 s. Finer resolution was measured and dropped. S2's fault is on from process start, so all signals saturate in the first sample: event-loop utilisation leads `pool_used` by 0–1 intervals at 1 s, and the pre-registered rule needed ≥ 2 intervals in ≥ 4/5 runs. Drop→resolve took 104–120 s in 5 of 6 S2 runs, well inside the 8 min cap. S1 never resolved, as expected. Full tables and the decision rule: [`docs/runs/MEASURE.md`](docs/runs/MEASURE.md).
 
+**Phase 2 eval: the follow-up investigation (2026-12-04): FAIL.** Phase 2 adds a second investigation after the incident resolves, so the model can see the recovery. The eval was pre-registered ([`EVAL-phase2.md`](docs/runs/EVAL-phase2.md)) and ran 5 S1 + 5 S2 runs on `a7461bb` with DeepSeek: 10/10 valid, each with an initial and a follow-up report.
+
+| | S2: `cpu_saturation` on top | S1 official pass | reports validated |
+|---|---|---|---|
+| initial reports | 0/5 | 2/5 (5/5 if validated) | 7/10 |
+| follow-up reports | **0/5** (needed ≥ 4/5) | 5/5 | 9/10 |
+
+- **Failed:**
+  - **Criterion 1 (S2 attribution):** every S2 follow-up still blamed the pool.
+  - **Criterion 2 (S1 initial reports ≥ 4/5):** three S1 initial reports failed validation (V3, V3, V6). The initial path is unchanged from phase 1, so this is the old validation problem, but the gate is applied as written.
+- **Passed:**
+  - **The guard against "it recovered, so it was CPU":** 0/5 S1 follow-ups made that shortcut.
+  - **Criterion 3:** the follow-ups validate more often than the initial reports.
+- **Why the follow-up doesn't help:**
+  - **Pool and CPU recover together.** After the load drop, the pool unblocks and the event loop leaves saturation within the same 0–10 s, so the recovery is consistent with the pool story too. The follow-ups say so ("everything recovered together …").
+  - **The model often skips the CPU signal.** 2/5 S2 follow-ups never queried an event-loop metric at all.
+
+Per the pre-registration, nothing is tuned in response within phase 2.
+
 **What the UI shows.** The UI shows each report's validation **as stored at run time**. The incident list below (taken before the close-out run) therefore counts 6/17 validated, including the two runs that fail under v1.7. The v1.7 re-validation lives in `docs/runs/EVAL.md` and was not written back to the database.
 
 ![Incident list: 17 stored runs with their run-time validation](docs/assets/phase1-01-incident-list.png)
@@ -210,7 +229,7 @@ TraceOps was built with Claude Code over a few days. Most of the code was writte
 
 Everything known to be missing or wrong is in [`docs/known-gaps.md`](docs/known-gaps.md), each item with its status.
 
-- **Phase 2: S2 done properly.** Make cause vs. effect decidable: a utilisation-vs-queueing comparison (finer onset resolution was [measured and dropped](docs/runs/MEASURE.md): 0–1 interval lead at 1 s), plus a follow-up investigation after the load drop that re-checks open hypotheses against what recovered. Then repeat the evaluation with more runs.
+- **Phase 2: S2 done properly.** Make cause vs. effect decidable: a utilisation-vs-queueing comparison (finer onset resolution was [measured and dropped](docs/runs/MEASURE.md): 0–1 interval lead at 1 s), plus a follow-up investigation after the load drop that re-checks open hypotheses against what recovered. Then repeat the evaluation with more runs. *Status:* the follow-up was built and evaluated ([`EVAL-phase2.md`](docs/runs/EVAL-phase2.md)). It failed: 0/5 S2 follow-ups chose `cpu_saturation`, because CPU and pool recover together after the load drop.
 - **Phase 3:** a traces tool (a fifth tool; the existing four stay unchanged), more scenarios beyond database pool problems, multi-agent investigation, and similar-incident retrieval (validated, human-confirmed reports only; matches are leads, never evidence).
 
 ## License
