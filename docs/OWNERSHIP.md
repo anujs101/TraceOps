@@ -1,6 +1,6 @@
 # Ownership: which branch may edit which paths
 
-Enforced by `.claude/hooks/guard-paths.sh` on every Edit/Write. The hook parses the **Owned paths** table below, so keep its format: one row per branch, paths in backticks, a trailing `/` means "this directory and everything under it".
+Enforced by `.claude/hooks/guard-paths.mjs` on every Edit/Write. The hook parses the **Owned paths** table below, so keep its format: one row per branch, paths in backticks, a trailing `/` means "this directory and everything under it".
 
 ## Always blocked
 - `.env` (every branch)

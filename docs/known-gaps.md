@@ -81,18 +81,18 @@ G, H and I are merged and verified on main: `/verify` typecheck clean x4, contra
   - The `query_metric` tool description also still says "the equal period just before it", which a follow-up's system prompt contradicts.
   - Both are left alone because the initial prompt and the tool schemas must stay byte-identical for the paired phase 2 eval (`docs/runs/EVAL-phase2.md`). Proposal after the eval.
 - **[J, fixed in `2ff69d5`] `supersedeJob` was not tied to the claim.** It now writes only for `status='running' AND attempts=$n`, like the queue's other job writes.
-- **[J, deferred] Runner §5.6 and the live S2 run** waited for session M's merge. M merged on 2026-12-04 (`57c8e99`), so J's runner work is unblocked but not done. Until it lands, `main`'s runner cannot produce `resolved_under_fault`, so every S2 run is scenario-invalid under v1.8.
+- **RESOLVED by the J runner merge (`a1064a4`): runner §5.6 and the live S2 run.** The runner drops until resolved (cap 480 s), rolls back and waits for follow-ups, and S2 records `resolved_under_fault`. The live S2 run `docs/runs/s2-20261204T035626Z` was valid and resolved under the fault 110 s after the drop, with an auto investigation and a linked follow-up, both validated.
 - **RESOLVED by the K merge (`9053063`):** follow-up investigations were labelled "manual" in the web UI.
 
 ## Added after the K merge (phase 2, 2026-12-03, `9053063`)
 - **[K, /code-review] The incident list shows the latest report, not the conclusion.**
   - The summary seam carries only `latest_report`, so after a failed follow-up the list row shows that report (e.g. CPU saturation / failed), while the incident page's Conclusion card shows the validated initial report.
   - Fixing it needs a seam field (`IncidentSummary.conclusion`, or a server-side `pickConclusion`). Proposal after the eval.
-- **[K] The live-run screenshot is not done.** `docs/assets/phase2-followup.png` (spec K §6) waits for J's runner (§5.6) and J's live S2 run.
-  - The two committed screenshots (`docs/assets/phase2-followup-seed.png`, `…-agrees-seed.png`) are dev **seed** data and carry no mark inside the image.
+- **RESOLVED by the J runner merge (`a1064a4`): the live-run screenshot.** `docs/assets/phase2-followup.png` is a real screenshot of the incident page from `s2-20261204T035626Z`, showing both investigations. Use it, not the seed images.
+- **[K] The two `*-seed.png` screenshots are seed data, not a live run.** `docs/assets/phase2-followup-seed.png` and `phase2-followup-agrees-seed.png` come from the dev fixture server and carry no mark inside the image; only the `-seed` filename says so. For a real run see `phase2-followup.png`.
   - The "revised" seed pair puts a validated `cpu_saturation` follow-up over S1 fixtures. It is illustrative only, and S1 grading would call it misattributed.
 - **[K] `TRACEOPS_DEV_PORT`** sets the port of the dev fixture server (`src/api/dev-server.ts`) only. It is not an app setting, and `environment.md` §4 is unchanged.
-- **[K] `docs/assets/` is not in K's OWNERSHIP row**, although spec K §6 tells K to write there. The seed screenshots were committed from the K worktree. Add `docs/assets/` to the session row in the next ownership update.
+- **RESOLVED by `efa0bc8`: `docs/assets/` ownership.** Every session branch may now write `docs/assets/`, and the guard hook reads it from OWNERSHIP.md.
 
 ## Added after the M merge (phase 2, 2026-12-04, `57c8e99`)
 Review fixes are in `b71182c` (build log `docs/build-log/session-M-measure.md`). Left as they are:
