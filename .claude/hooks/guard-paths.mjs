@@ -8,7 +8,9 @@ import { execFileSync } from 'node:child_process';
 import { basename, isAbsolute, relative, resolve } from 'node:path';
 
 const FROZEN = ['packages/contracts/', 'docs/contracts/', 'apps/traceops/src/seams.ts'];
-const SESSION_COMMON = ['docs/proposals/', 'docs/build-log/', 'docs/handoff/'];
+// Paths every session branch may write: parsed from the "**Every session branch**" line of OWNERSHIP.md;
+// this list is the floor if that line is missing.
+const SESSION_COMMON_FLOOR = ['docs/proposals/', 'docs/build-log/', 'docs/handoff/'];
 
 function block(msg) {
   process.stderr.write(`Blocked by .claude/hooks/guard-paths.mjs: ${msg}\n`);
@@ -42,9 +44,13 @@ if (under(rel, FROZEN) && !branch.startsWith('contracts/')) {
 
 if (branch.startsWith('session/')) {
   let owned = null;
+  const common = [...SESSION_COMMON_FLOOR];
   try {
     const md = readFileSync(resolve(root, 'docs/OWNERSHIP.md'), 'utf8');
     for (const line of md.split('\n')) {
+      if (line.startsWith('**Every session branch**')) {
+        common.push(...[...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((p) => p.endsWith('/')));
+      }
       const cells = line.split('|').map((c) => c.trim());
       if (cells.length > 3 && cells[1] === `\`${branch}\``) {
         owned = [...cells[3].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
@@ -52,7 +58,7 @@ if (branch.startsWith('session/')) {
     }
   } catch {}
   if (!owned) block(`branch ${branch} has no row in docs/OWNERSHIP.md, so it owns nothing. Ask the main session.`);
-  if (!under(rel, [...owned, ...SESSION_COMMON])) {
+  if (!under(rel, [...owned, ...common])) {
     block(`${rel} is not owned by ${branch} (owns: ${owned.join(', ')}). If you need a change there, write docs/proposals/<topic>.md and stop.`);
   }
 }

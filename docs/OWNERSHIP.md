@@ -19,10 +19,10 @@ Enforced by `.claude/hooks/guard-paths.sh` on every Edit/Write. The hook parses 
 | `session/H-tools-report` | H: tools, report generation, prompt (close-out, Sonnet) | `apps/traceops/src/tools/` `apps/traceops/src/report/` `apps/traceops/src/investigator/prompt.ts` `apps/traceops/test/tools/` `apps/traceops/test/report/` `apps/traceops/test/investigator/` `apps/traceops/package.json` |
 | `session/I-ui-api` | I: read API + web UI (close-out, Sonnet) | `apps/traceops/src/api/` `apps/traceops/test/api/` `apps/web/` |
 | `session/M-measure` | M: onset + resolution measurement, no LLM (phase 2, Sonnet) | `apps/demo-service/src/otel.ts` `apps/demo-service/scripts/measure/` `apps/demo-service/scripts/run-scenario.ts` `apps/demo-service/package.json` `docs/runs/` |
-| `session/J-followup` | J: follow-up investigation, runner protocol (phase 2, Opus) | `apps/traceops/src/detector/` `apps/traceops/src/queue/` `apps/traceops/src/db/` `apps/traceops/src/app/` `apps/traceops/test/detector/` `apps/traceops/test/queue/` `apps/traceops/test/db/` `apps/traceops/test/app/` `apps/traceops/src/investigator/prompt.ts` `apps/traceops/test/investigator/` `apps/demo-service/scripts/run-scenario.ts` `apps/traceops/package.json` |
+| `session/J-followup` | J: follow-up investigation, runner protocol (phase 2, Opus) | `apps/traceops/src/detector/` `apps/traceops/src/queue/` `apps/traceops/src/db/` `apps/traceops/src/app/` `apps/traceops/test/detector/` `apps/traceops/test/queue/` `apps/traceops/test/db/` `apps/traceops/test/app/` `apps/traceops/src/investigator/prompt.ts` `apps/traceops/test/investigator/` `apps/demo-service/scripts/run-scenario.ts` `apps/demo-service/scripts/run-scenario.test.ts` `apps/traceops/package.json` `docs/runs/` `docs/assets/` |
 | `session/K-ui` | K: follow-up in API + UI (phase 2, Sonnet) | `apps/traceops/src/api/` `apps/traceops/test/api/` `apps/web/` |
 
-**Every session branch** may also write `docs/proposals/`, `docs/build-log/` and `docs/handoff/`.
+**Every session branch** may also write `docs/proposals/`, `docs/build-log/`, `docs/handoff/` and `docs/assets/`. (The hook parses this line: keep it on one line, paths in backticks.)
 
 **Any other branch** (`main`, `integration/*`): the main session, which may edit everything except the always-blocked paths.
 
