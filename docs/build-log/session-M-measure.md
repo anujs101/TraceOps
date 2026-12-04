@@ -33,3 +33,11 @@ Branch `session/M-measure`. Plan approved with changes: drop-cap check is S2 onl
 - Result: ELU leads `pool_used` by 1, 0, 0 intervals at 1000 ms (control 0, 0, 0) → decision rule fails → "measured, not distinguishable". The optional S2:2000 run was not triggered (cost and v1.7 validity fine) and could not change the outcome.
 - S2 drop → resolve: 104, 104, 105, 14, 120, 119 s (cap 480 s, none exceeded, so no drop-cap proposal). Run 4's 14 s is not drop-driven: latency p95 fell below 1.0 s 31 s before the drop under full load. S1 did not resolve in either run.
 - Committed `docs/runs/MEASURE.md` and the run data except each run's `app.log` / `recover-app.log` (57 MB total, left on disk).
+
+## Review fixes (fix/M-measure, main session, 2026-12-04)
+contract-guardian: MERGE OK (1 should-fix). /code-review: 1 important, 7 nits. Fixed:
+- [important] `run-matrix.sh` rejects export ms that are not a positive multiple of 1000 (the analysis step is integer seconds, so 1500 would have mis-counted lead intervals). The committed matrix used 5000/1000 only: results unaffected.
+- `run-scenario.ts` parses `OTEL_METRIC_EXPORT_INTERVAL_MS` at startup, so `--dry-run` rejects a bad value too.
+- `onsets-cli.ts` `rate10s` throws if a template has no `[1m]` to narrow, instead of silently returning the 1m query.
+- `run-matrix.sh` warns in matrix.log when a resolve comes < 60 s after the drop (healthy streak began before it: run 4's case) and when the recovery instance never answers `/healthz`; the summary lists use zsh `(N)` globs instead of `ls` under null_glob.
+Not fixed, recorded in `docs/known-gaps.md` (after the M merge): the hand-typed raw ELU selector, cross-workspace imports of traceops detector code, spacing over merged series, synthetic `Sample[]` replay inputs, the duplicated export-interval parser.

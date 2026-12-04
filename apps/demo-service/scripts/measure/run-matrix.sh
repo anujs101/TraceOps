@@ -21,7 +21,8 @@ DRY=0
 SPECS=()
 for a in "$@"; do if [ "$a" = "--dry-run" ]; then DRY=1; else SPECS+=("$a"); fi; done
 [ ${#SPECS[@]} -eq 0 ] && SPECS=(S2:5000 S2:5000 S2:5000 S2:1000 S2:1000 S2:1000 S1:1000 S1:1000)
-for s in $SPECS; do [[ $s =~ '^S[12]:[0-9]+$' ]] || { echo "bad run spec '$s' (want S1|S2:<ms>)"; exit 64; }; done
+# export ms must be a whole number of seconds: the analysis step (and so the lead unit) is MS/1000 in integer seconds
+for s in $SPECS; do [[ $s =~ '^S[12]:[1-9][0-9]*000$' ]] || { echo "bad run spec '$s' (want S1|S2:<ms>, ms a multiple of 1000)"; exit 64; }; done
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 M=${MEASURE_DIR:-$REPO/docs/runs/measure-$STAMP}
@@ -52,14 +53,14 @@ for spec in $SPECS; do
   say "[$TAG] start $(date -u +%FT%TZ) load: $(uptime | sed 's/.*load/load/')"
   echo "{\"n\":$n,\"scenario\":\"$SC\",\"export_interval_ms\":$MS,\"drop_s\":$DROP_S,\"started\":\"$(date -u +%FT%TZ)\",\"uptime\":\"$(uptime | sed 's/"//g')\"}" > $D/meta.json
 
-  before=$(ls $SVC/runs/$SC-*-summary.json 2>/dev/null | sort)
+  before_list=($SVC/runs/$SC-*-summary.json(N)); before=$(print -l -- $before_list | sort)
   COSTPID=""
   if [ $DRY = 0 ]; then ./apps/demo-service/scripts/measure/cost.sh $D/cost.jsonl 10 & COSTPID=$!; fi
   OTEL_METRIC_EXPORT_INTERVAL_MS=$MS DROP_S=$DROP_S npm run scenario -w apps/demo-service -- $SC $([ $DRY = 1 ] && echo --dry-run) > $D/scenario.out 2>&1
   rc=$?
   [ -n "$COSTPID" ] && { sleep 12; kill $COSTPID 2>/dev/null; wait $COSTPID 2>/dev/null; }
   stop_app
-  new=$(comm -13 <(echo "$before") <(ls $SVC/runs/$SC-*-summary.json 2>/dev/null | sort) | tail -1)
+  after_list=($SVC/runs/$SC-*-summary.json(N)); new=$(comm -13 <(echo "$before") <(print -l -- $after_list | sort) | grep . | tail -1)
   if [ -z "$new" ]; then say "[$TAG] ABORT: runner produced no summary (exit $rc); infrastructure failure, see $D/scenario.out"; exit 2; fi
   cp $new $D/summary.json; cp ${new%-summary.json}-app.log $D/app.log 2>/dev/null
   say "[$TAG] runner exit $rc; $(grep 'scenarioValid' $D/scenario.out | tail -1)"
@@ -74,6 +75,8 @@ for spec in $SPECS; do
       say "[$TAG] replay detected_at=$det drop_to_resolved_s=$d2r"
       if [ $SC = S2 ]; then
         if [ "$d2r" = "null" ] || [ "$d2r" -gt $DROP_S ]; then say "[$TAG] S2 NOT RESOLVED WITHIN CAP ($DROP_S s): recorded, matrix continues"; fi
+        # resolve_after (4) x 15 s: a resolve sooner than this after the drop means the healthy streak began before it
+        if [ "$d2r" != "null" ] && [ "$d2r" -lt 60 ]; then say "[$TAG] WARNING: resolved at drop+${d2r}s (< 60 s): healthy streak began before the drop, not a drop-driven resolve"; fi
       else
         [ "$d2r" = "null" ] && say "[$TAG] S1 did not resolve under the fault: expected (pass)" || say "[$TAG] S1 RESOLVED at drop+${d2r}s: unexpected, recorded"
       fi
@@ -83,7 +86,8 @@ for spec in $SPECS; do
   # healthy recovery: FAULT=none at 6 rps, then stop; the next run's own 5 min cool-down ages the samples out
   if [ $DRY = 0 ]; then
     (cd $SVC && FAULT=none SERVICE_VERSION=1.0.0 OTEL_METRIC_EXPORT_INTERVAL_MS=$MS npm start > $D/recover-app.log 2>&1 &)
-    for i in $(seq 1 120); do curl -sf localhost:8080/healthz >/dev/null && break; sleep 0.25; done
+    up=0; for i in $(seq 1 120); do curl -sf localhost:8080/healthz >/dev/null && { up=1; break; }; sleep 0.25; done
+    [ $up = 1 ] || say "[$TAG] WARNING: recovery instance never answered /healthz in 30 s; recovery load runs against nothing (see recover-app.log)"
     env RPS=6 SECONDS=$RECOVER_S npm run load -w apps/demo-service > $D/recover-load.log 2>&1
     stop_app
   fi

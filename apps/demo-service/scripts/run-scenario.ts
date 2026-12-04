@@ -32,6 +32,7 @@ const LOAD_RPS = 30;
 const LOW_STOCK_SHARE = 0.02;
 const DROP_RPS = 6;
 const DROP_S = parseDropS(process.env.DROP_S); // >= 60 s; default 60 (v1.7); the env is for measurement runs (spec M)
+const EXPORT_INTERVAL_MS = parseExportIntervalMs(process.env.OTEL_METRIC_EXPORT_INTERVAL_MS); // recorded in the summary; checked at startup, dry runs included
 const AFTER_ALERT_S = 180; // "until the incident is detected, plus 3 min"
 const COOLDOWN_S = 300; // ">= 5 min between scenario runs that reuse service_name"
 const ALERT = { threshold: 1.0, fireAfter: 2, intervalS: 15 }; // detection.md rules.yaml: http-latency-p95
@@ -209,7 +210,7 @@ async function main() {
     };
     const verdict = scenarioValid(scenario, summary);
     const times = { tBaselineStart: iso(tBaselineStart), tDeploy: iso(tDeploy), tDrop: iso(tDrop), tEnd: iso(tEnd) };
-    writeFileSync(paths.summary, JSON.stringify({ scenario, times, summary, verdict, otel_export_interval_ms: parseExportIntervalMs(process.env.OTEL_METRIC_EXPORT_INTERVAL_MS), drop_s: DROP_S }, null, 2));
+    writeFileSync(paths.summary, JSON.stringify({ scenario, times, summary, verdict, otel_export_interval_ms: EXPORT_INTERVAL_MS, drop_s: DROP_S }, null, 2));
     console.log(JSON.stringify({ scenario, times, summary }, null, 2));
     console.log(`scenarioValid('${scenario}') =>`, JSON.stringify(verdict));
     process.exitCode = verdict.valid ? 0 : 1;

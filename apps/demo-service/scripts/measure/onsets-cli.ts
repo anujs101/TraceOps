@@ -35,7 +35,11 @@ const range = (query: string, start: number, end: number, step: number) =>
   get(`/api/v1/query_range?${new URLSearchParams({ query, start: String(start), end: String(end), step: String(step) })}`);
 const tpl = (m: MetricName) => renderPromql(m, SERVICE);
 /** The same template with its rate window narrowed: derived from the contract string, not retyped. */
-const rate10s = (m: MetricName) => tpl(m).replaceAll('[1m]', '[10s]');
+const rate10s = (m: MetricName) => {
+  const q = tpl(m);
+  if (!q.includes('[1m]')) throw new Error(`rate10s: template for ${m} has no [1m] window to narrow: ${q}`);
+  return q.replaceAll('[1m]', '[10s]');
+};
 
 const GAUGES: Array<{ key: string; metric: MetricName; rule: OnsetRule }> = [
   { key: 'eventloop_utilization', metric: 'eventloop_utilization', rule: { kind: 'sigma', k: 3 } },
