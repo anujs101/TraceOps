@@ -1,0 +1,1171 @@
+[
+  {
+    "id": "ev_1",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "log_volume",
+    "source": "loki",
+    "args": {
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "sum by (severity_text) (count_over_time({service_name=\"demo-service\"}[60s]))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "error": null,
+      "status": "ok",
+      "step_s": 60,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "by_severity": {
+        "info": {
+          "stats": {
+            "avg": 1364.2,
+            "max": 1771,
+            "min": 35,
+            "sum": 6821,
+            "last": 35,
+            "first": 1771,
+            "points": 5
+          },
+          "series": [
+            [
+              "2026-12-04T04:01:00.000Z",
+              1771
+            ],
+            [
+              "2026-12-04T04:02:00.000Z",
+              1760
+            ],
+            [
+              "2026-12-04T04:03:00.000Z",
+              1738
+            ],
+            [
+              "2026-12-04T04:04:00.000Z",
+              1517
+            ],
+            [
+              "2026-12-04T04:05:00.000Z",
+              35
+            ]
+          ]
+        },
+        "warn": {
+          "stats": {
+            "avg": 7.5,
+            "max": 9,
+            "min": 6,
+            "sum": 30,
+            "last": 6,
+            "first": 8,
+            "points": 4
+          },
+          "series": [
+            [
+              "2026-12-04T04:01:00.000Z",
+              8
+            ],
+            [
+              "2026-12-04T04:02:00.000Z",
+              7
+            ],
+            [
+              "2026-12-04T04:03:00.000Z",
+              9
+            ],
+            [
+              "2026-12-04T04:04:00.000Z",
+              6
+            ]
+          ]
+        },
+        "error": {
+          "stats": {
+            "avg": 76.5,
+            "max": 94,
+            "min": 59,
+            "sum": 153,
+            "last": 59,
+            "first": 94,
+            "points": 2
+          },
+          "series": [
+            [
+              "2026-12-04T04:04:00.000Z",
+              94
+            ],
+            [
+              "2026-12-04T04:05:00.000Z",
+              59
+            ]
+          ]
+        }
+      },
+      "evidence_id": "ev_1"
+    },
+    "stats": {
+      "info.avg": 1364.2,
+      "info.max": 1771,
+      "info.min": 35,
+      "info.sum": 6821,
+      "warn.avg": 7.5,
+      "warn.max": 9,
+      "warn.min": 6,
+      "warn.sum": 30,
+      "error.avg": 76.5,
+      "error.max": 94,
+      "error.min": 59,
+      "error.sum": 153,
+      "info.last": 35,
+      "total.sum": 7004,
+      "warn.last": 6,
+      "error.last": 59,
+      "info.first": 1771,
+      "warn.first": 8,
+      "error.first": 94,
+      "info.points": 5,
+      "warn.points": 4,
+      "error.points": 2
+    },
+    "duration_ms": 281,
+    "created_at": "2026-12-04T04:04:04.245Z"
+  },
+  {
+    "id": "ev_2",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "latency_p95",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"demo-service\"}[1m])))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.4606805627299863,
+        "max": 2.4466019382073045,
+        "min": 0.009229257641921399,
+        "last": 2.4466019382073045,
+        "first": 0.009251041666666666,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:04:02.047Z",
+      "metric": "latency_p95",
+      "series": [
+        [
+          "2026-12-04T04:01:47.047Z",
+          0.009251041666666666
+        ],
+        [
+          "2026-12-04T04:02:02.047Z",
+          0.009255081300813008
+        ],
+        [
+          "2026-12-04T04:02:17.047Z",
+          0.009346153846153846
+        ],
+        [
+          "2026-12-04T04:02:32.047Z",
+          0.009469488188976378
+        ],
+        [
+          "2026-12-04T04:02:47.047Z",
+          0.009474489795918365
+        ],
+        [
+          "2026-12-04T04:03:02.047Z",
+          0.009440126050420163
+        ],
+        [
+          "2026-12-04T04:03:17.047Z",
+          0.009401673640167363
+        ],
+        [
+          "2026-12-04T04:03:32.047Z",
+          0.009229257641921399
+        ],
+        [
+          "2026-12-04T04:03:47.047Z",
+          2.085336376961521
+        ],
+        [
+          "2026-12-04T04:04:02.047Z",
+          2.4466019382073045
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "evidence_id": "ev_2"
+    },
+    "stats": {
+      "avg": 0.4606805627299863,
+      "max": 2.4466019382073045,
+      "min": 0.009229257641921399,
+      "last": 2.4466019382073045,
+      "first": 0.009251041666666666,
+      "points": 10
+    },
+    "duration_ms": 7,
+    "created_at": "2026-12-04T04:04:04.260Z"
+  },
+  {
+    "id": "ev_3",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "latency_p95",
+      "window": {
+        "end": "2026-12-04T04:01:47.047Z",
+        "start": "2026-12-04T03:59:32.045Z"
+      }
+    },
+    "rendered_query": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"demo-service\"}[1m])))",
+    "window": {
+      "start": "2026-12-04T03:59:32.045Z",
+      "end": "2026-12-04T04:01:47.047Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.009287335141504175,
+        "max": 0.009405303030303026,
+        "min": 0.009212923728813561,
+        "last": 0.009251041666666666,
+        "first": 0.009261178861788618,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:00:17.045Z",
+      "metric": "latency_p95",
+      "series": [
+        [
+          "2026-12-04T03:59:32.045Z",
+          0.009261178861788618
+        ],
+        [
+          "2026-12-04T03:59:47.045Z",
+          0.009325490196078434
+        ],
+        [
+          "2026-12-04T04:00:02.045Z",
+          0.009313953488372094
+        ],
+        [
+          "2026-12-04T04:00:17.045Z",
+          0.009405303030303026
+        ],
+        [
+          "2026-12-04T04:00:32.045Z",
+          0.009357558139534884
+        ],
+        [
+          "2026-12-04T04:00:47.045Z",
+          0.009242063492063487
+        ],
+        [
+          "2026-12-04T04:01:02.045Z",
+          0.00927988047808765
+        ],
+        [
+          "2026-12-04T04:01:17.045Z",
+          0.009212923728813561
+        ],
+        [
+          "2026-12-04T04:01:32.045Z",
+          0.00922395833333333
+        ],
+        [
+          "2026-12-04T04:01:47.045Z",
+          0.009251041666666666
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:01:47.047Z",
+        "start": "2026-12-04T03:59:32.045Z"
+      },
+      "evidence_id": "ev_3"
+    },
+    "stats": {
+      "avg": 0.009287335141504175,
+      "max": 0.009405303030303026,
+      "min": 0.009212923728813561,
+      "last": 0.009251041666666666,
+      "first": 0.009261178861788618,
+      "points": 10
+    },
+    "duration_ms": 12,
+    "created_at": "2026-12-04T04:04:04.273Z"
+  },
+  {
+    "id": "ev_4",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "error_ratio_5xx",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "(sum(rate(http_server_request_duration_seconds_count{service_name=\"demo-service\",http_response_status_code=~\"5..\"}[1m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{service_name=\"demo-service\"}[1m]))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "ratio",
+      "error": null,
+      "stats": {
+        "avg": 0.006454230936184448,
+        "max": 0.06454230936184448,
+        "min": 0,
+        "last": 0.06454230936184448,
+        "first": 0,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:04:02.047Z",
+      "metric": "error_ratio_5xx",
+      "series": [
+        [
+          "2026-12-04T04:01:47.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:02.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:17.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:32.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:47.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:02.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:17.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:32.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:47.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:04:02.047Z",
+          0.06454230936184448
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "evidence_id": "ev_4"
+    },
+    "stats": {
+      "avg": 0.006454230936184448,
+      "max": 0.06454230936184448,
+      "min": 0,
+      "last": 0.06454230936184448,
+      "first": 0,
+      "points": 10
+    },
+    "duration_ms": 3,
+    "created_at": "2026-12-04T04:04:04.277Z"
+  },
+  {
+    "id": "ev_5",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_pending",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "sum(last_over_time(db_client_connection_pending_requests{service_name=\"demo-service\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "requests",
+      "error": null,
+      "stats": {
+        "avg": 10.7,
+        "max": 54,
+        "min": 0,
+        "last": 54,
+        "first": 0,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:04:02.047Z",
+      "metric": "pool_pending",
+      "series": [
+        [
+          "2026-12-04T04:01:47.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:02.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:17.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:32.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:47.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:02.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:17.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:32.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:47.047Z",
+          53
+        ],
+        [
+          "2026-12-04T04:04:02.047Z",
+          54
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "evidence_id": "ev_5"
+    },
+    "stats": {
+      "avg": 10.7,
+      "max": 54,
+      "min": 0,
+      "last": 54,
+      "first": 0,
+      "points": 10
+    },
+    "duration_ms": 2,
+    "created_at": "2026-12-04T04:04:05.411Z"
+  },
+  {
+    "id": "ev_6",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_used",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "sum(last_over_time(db_client_connection_count{service_name=\"demo-service\",db_client_connection_state=\"used\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "connections",
+      "error": null,
+      "stats": {
+        "avg": 2.1,
+        "max": 10,
+        "min": 0,
+        "last": 10,
+        "first": 0,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:03:47.047Z",
+      "metric": "pool_used",
+      "series": [
+        [
+          "2026-12-04T04:01:47.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:02.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:17.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:32.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:02:47.047Z",
+          1
+        ],
+        [
+          "2026-12-04T04:03:02.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:17.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:32.047Z",
+          0
+        ],
+        [
+          "2026-12-04T04:03:47.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:04:02.047Z",
+          10
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "evidence_id": "ev_6"
+    },
+    "stats": {
+      "avg": 2.1,
+      "max": 10,
+      "min": 0,
+      "last": 10,
+      "first": 0,
+      "points": 10
+    },
+    "duration_ms": 2,
+    "created_at": "2026-12-04T04:04:05.416Z"
+  },
+  {
+    "id": "ev_7",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "db_operation_p95",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "histogram_quantile(0.95, sum by (le) (rate(db_client_operation_duration_seconds_bucket{service_name=\"demo-service\"}[1m])))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.09103551401857327,
+        "max": 0.4573901583636648,
+        "min": 0.004794868735083532,
+        "last": 0.4573901583636648,
+        "first": 0.004799270072992701,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:04:02.047Z",
+      "metric": "db_operation_p95",
+      "series": [
+        [
+          "2026-12-04T04:01:47.047Z",
+          0.004799270072992701
+        ],
+        [
+          "2026-12-04T04:02:02.047Z",
+          0.004795042321644498
+        ],
+        [
+          "2026-12-04T04:02:17.047Z",
+          0.0048087061668681975
+        ],
+        [
+          "2026-12-04T04:02:32.047Z",
+          0.004801818181818181
+        ],
+        [
+          "2026-12-04T04:02:47.047Z",
+          0.004810519951632406
+        ],
+        [
+          "2026-12-04T04:03:02.047Z",
+          0.004807907542579076
+        ],
+        [
+          "2026-12-04T04:03:17.047Z",
+          0.004815578190533253
+        ],
+        [
+          "2026-12-04T04:03:32.047Z",
+          0.004794868735083532
+        ],
+        [
+          "2026-12-04T04:03:47.047Z",
+          0.4145312706589159
+        ],
+        [
+          "2026-12-04T04:04:02.047Z",
+          0.4573901583636648
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "evidence_id": "ev_7"
+    },
+    "stats": {
+      "avg": 0.09103551401857327,
+      "max": 0.4573901583636648,
+      "min": 0.004794868735083532,
+      "last": 0.4573901583636648,
+      "first": 0.004799270072992701,
+      "points": 10
+    },
+    "duration_ms": 3,
+    "created_at": "2026-12-04T04:04:05.422Z"
+  },
+  {
+    "id": "ev_8",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "eventloop_delay_p99",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "max(last_over_time(nodejs_eventloop_delay_p99_seconds{service_name=\"demo-service\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.11870945179999999,
+        "max": 0.623902719,
+        "min": 0.012574719,
+        "last": 0.623902719,
+        "first": 0.012984319,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:04:02.047Z",
+      "metric": "eventloop_delay_p99",
+      "series": [
+        [
+          "2026-12-04T04:01:47.047Z",
+          0.012984319
+        ],
+        [
+          "2026-12-04T04:02:02.047Z",
+          0.014221311
+        ],
+        [
+          "2026-12-04T04:02:17.047Z",
+          0.013213695
+        ],
+        [
+          "2026-12-04T04:02:32.047Z",
+          0.031768575
+        ],
+        [
+          "2026-12-04T04:02:47.047Z",
+          0.013139967
+        ],
+        [
+          "2026-12-04T04:03:02.047Z",
+          0.014794751
+        ],
+        [
+          "2026-12-04T04:03:17.047Z",
+          0.015073279
+        ],
+        [
+          "2026-12-04T04:03:32.047Z",
+          0.012574719
+        ],
+        [
+          "2026-12-04T04:03:47.047Z",
+          0.435421183
+        ],
+        [
+          "2026-12-04T04:04:02.047Z",
+          0.623902719
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "evidence_id": "ev_8"
+    },
+    "stats": {
+      "avg": 0.11870945179999999,
+      "max": 0.623902719,
+      "min": 0.012574719,
+      "last": 0.623902719,
+      "first": 0.012984319,
+      "points": 10
+    },
+    "duration_ms": 6,
+    "created_at": "2026-12-04T04:04:05.429Z"
+  },
+  {
+    "id": "ev_9",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_max",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      }
+    },
+    "rendered_query": "max(last_over_time(db_client_connection_max{service_name=\"demo-service\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "connections",
+      "error": null,
+      "stats": {
+        "avg": 10,
+        "max": 10,
+        "min": 10,
+        "last": 10,
+        "first": 10,
+        "points": 10
+      },
+      "max_at": "2026-12-04T04:01:47.047Z",
+      "metric": "pool_max",
+      "series": [
+        [
+          "2026-12-04T04:01:47.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:02:02.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:02:17.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:02:32.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:02:47.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:03:02.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:03:17.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:03:32.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:03:47.047Z",
+          10
+        ],
+        [
+          "2026-12-04T04:04:02.047Z",
+          10
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "evidence_id": "ev_9"
+    },
+    "stats": {
+      "avg": 10,
+      "max": 10,
+      "min": 10,
+      "last": 10,
+      "first": 10,
+      "points": 10
+    },
+    "duration_ms": 12,
+    "created_at": "2026-12-04T04:04:06.669Z"
+  },
+  {
+    "id": "ev_10",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_idle",
+      "window": "incident"
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+    "result": {
+      "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_10"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T04:04:06.671Z"
+  },
+  {
+    "id": "ev_11",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "eventloop_utilization",
+      "window": "incident"
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+    "result": {
+      "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_11"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T04:04:06.673Z"
+  },
+  {
+    "id": "ev_12",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "request_rate",
+      "window": "incident"
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+    "result": {
+      "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_12"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T04:04:06.674Z"
+  },
+  {
+    "id": "ev_13",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "log_patterns",
+    "source": "loki",
+    "args": {
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "severity": "error"
+    },
+    "rendered_query": "{service_name=\"demo-service\"} | severity_text=\"error\"",
+    "window": {
+      "start": "2026-12-04T04:01:47.047Z",
+      "end": "2026-12-04T04:04:02.711Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "error": null,
+      "status": "ok",
+      "window": {
+        "end": "2026-12-04T04:04:02.711Z",
+        "start": "2026-12-04T04:01:47.047Z"
+      },
+      "patterns": [
+        {
+          "rank": 1,
+          "count": 142,
+          "last_at": "2026-12-04T04:04:02.478Z",
+          "message": "request failed",
+          "first_at": "2026-12-04T04:03:48.465Z",
+          "severity_text": "error",
+          "service_versions": [
+            "1.0.1"
+          ],
+          "exception_message": "timeout exceeded when trying to connect"
+        }
+      ],
+      "evidence_id": "ev_13",
+      "sampled_lines": 142
+    },
+    "stats": {
+      "p1.count": 142,
+      "sampled_lines": 142
+    },
+    "duration_ms": 72,
+    "created_at": "2026-12-04T04:04:07.833Z"
+  },
+  {
+    "id": "ev_14",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "log_patterns",
+    "source": "loki",
+    "args": {
+      "window": {
+        "end": "2026-12-04T04:01:47.047Z",
+        "start": "2026-12-04T03:59:32.045Z"
+      },
+      "severity": "error"
+    },
+    "rendered_query": "{service_name=\"demo-service\"} | severity_text=\"error\"",
+    "window": {
+      "start": "2026-12-04T03:59:32.045Z",
+      "end": "2026-12-04T04:01:47.047Z"
+    },
+    "status": "empty",
+    "error": null,
+    "result": {
+      "error": null,
+      "status": "empty",
+      "window": {
+        "end": "2026-12-04T04:01:47.047Z",
+        "start": "2026-12-04T03:59:32.045Z"
+      },
+      "patterns": [],
+      "evidence_id": "ev_14",
+      "sampled_lines": 0
+    },
+    "stats": {},
+    "duration_ms": 21,
+    "created_at": "2026-12-04T04:04:07.857Z"
+  },
+  {
+    "id": "ev_15",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "log_volume",
+    "source": "loki",
+    "args": {
+      "window": {
+        "end": "2026-12-04T04:01:47.047Z",
+        "start": "2026-12-04T03:59:32.045Z"
+      }
+    },
+    "rendered_query": "sum by (severity_text) (count_over_time({service_name=\"demo-service\"}[60s]))",
+    "window": {
+      "start": "2026-12-04T03:59:32.045Z",
+      "end": "2026-12-04T04:01:47.047Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "error": null,
+      "status": "ok",
+      "step_s": 60,
+      "window": {
+        "end": "2026-12-04T04:01:47.047Z",
+        "start": "2026-12-04T03:59:32.045Z"
+      },
+      "by_severity": {
+        "info": {
+          "stats": {
+            "avg": 1769.75,
+            "max": 1775,
+            "min": 1760,
+            "sum": 7079,
+            "last": 1760,
+            "first": 1773,
+            "points": 4
+          },
+          "series": [
+            [
+              "2026-12-04T03:59:00.000Z",
+              1773
+            ],
+            [
+              "2026-12-04T04:00:00.000Z",
+              1775
+            ],
+            [
+              "2026-12-04T04:01:00.000Z",
+              1771
+            ],
+            [
+              "2026-12-04T04:02:00.000Z",
+              1760
+            ]
+          ]
+        },
+        "warn": {
+          "stats": {
+            "avg": 7.25,
+            "max": 8,
+            "min": 6,
+            "sum": 29,
+            "last": 7,
+            "first": 8,
+            "points": 4
+          },
+          "series": [
+            [
+              "2026-12-04T03:59:00.000Z",
+              8
+            ],
+            [
+              "2026-12-04T04:00:00.000Z",
+              6
+            ],
+            [
+              "2026-12-04T04:01:00.000Z",
+              8
+            ],
+            [
+              "2026-12-04T04:02:00.000Z",
+              7
+            ]
+          ]
+        }
+      },
+      "evidence_id": "ev_15"
+    },
+    "stats": {
+      "info.avg": 1769.75,
+      "info.max": 1775,
+      "info.min": 1760,
+      "info.sum": 7079,
+      "warn.avg": 7.25,
+      "warn.max": 8,
+      "warn.min": 6,
+      "warn.sum": 29,
+      "info.last": 1760,
+      "total.sum": 7108,
+      "warn.last": 7,
+      "info.first": 1773,
+      "warn.first": 8,
+      "info.points": 4,
+      "warn.points": 4
+    },
+    "duration_ms": 27,
+    "created_at": "2026-12-04T04:04:08.866Z"
+  },
+  {
+    "id": "ev_16",
+    "investigation_id": "e6a88b88-2e3b-4a58-96f6-83dc9d8fb416",
+    "tool": "search_logs",
+    "source": "loki",
+    "args": {
+      "limit": 30,
+      "match": null,
+      "window": {
+        "end": "2026-12-04T04:03:55.000Z",
+        "start": "2026-12-04T04:03:20.000Z"
+      },
+      "severity": "warn"
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: the tool budget is used up; write your report now",
+    "result": {
+      "error": "budget_exhausted: the tool budget is used up; write your report now",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_16"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T04:04:08.868Z"
+  }
+]
