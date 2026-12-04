@@ -27,7 +27,7 @@ These are recorded and not fixed. Each one is either a deliberate deferral or wa
 
 ## Evaluation design (S2)
 - **[deferred: eval design]** **S2's distinguishing signal comes after the investigation.** scenario-db-pool.md names "the pool recovers when load drops" as the S1/S2 discriminator. The load drop happens ≥ 3 min after detection, but the investigation finishes ~36 s after detection (`docs/runs/s2-20261119T144936Z`), so the investigator can never observe recovery.
-- **[deferred: eval design]** **Onsets tie at 5 s resolution.** At `CPU_ITER=400000`, `pool_used`, `pool_pending`, `eventloop_delay_p99` and `eventloop_utilization` all leave baseline at the same 5 s step (14:54:22 in `s2-20261119T144936Z`), with latency, `pool_wait_p95` and `db_operation_p95` one step later. Onset order alone cannot separate cause from effect; only utilisation-vs-queueing can.
+- **[MEASURED, DROPPED: session M, merge `57c8e99`]** Finer resolution measured and dropped — S2's fault is on from process start, so all signals saturate in the first sample (0–1 interval lead at 1 s; rule needed ≥2 in ≥4/5). Drop→resolve 104–120 s in 5 of 6 S2 runs. Details: [`docs/runs/MEASURE.md`](runs/MEASURE.md). Original note: **Onsets tie at 5 s resolution.** At `CPU_ITER=400000`, `pool_used`, `pool_pending`, `eventloop_delay_p99` and `eventloop_utilization` all leave baseline at the same 5 s step (14:54:22 in `s2-20261119T144936Z`), with latency, `pool_wait_p95` and `db_operation_p95` one step later. Onset order alone cannot separate cause from effect; only utilisation-vs-queueing can.
 - **Tier 2 idea (not built):** a follow-up investigation after recovery (or after the load drop) that re-checks the open hypotheses against what recovered and what did not.
 
 ## Added at close-out (2026-11-22)
@@ -81,7 +81,7 @@ G, H and I are merged and verified on main: `/verify` typecheck clean x4, contra
   - The `query_metric` tool description also still says "the equal period just before it", which a follow-up's system prompt contradicts.
   - Both are left alone because the initial prompt and the tool schemas must stay byte-identical for the paired phase 2 eval (`docs/runs/EVAL-phase2.md`). Proposal after the eval.
 - **[J, fixed in `2ff69d5`] `supersedeJob` was not tied to the claim.** It now writes only for `status='running' AND attempts=$n`, like the queue's other job writes.
-- **[J, deferred] Runner §5.6 and the live S2 run** wait for session M's merge. Until then, `main`'s runner cannot produce `resolved_under_fault`, so every S2 run is scenario-invalid under v1.8.
+- **[J, deferred] Runner §5.6 and the live S2 run** waited for session M's merge. M merged on 2026-12-04 (`57c8e99`), so J's runner work is unblocked but not done. Until it lands, `main`'s runner cannot produce `resolved_under_fault`, so every S2 run is scenario-invalid under v1.8.
 - **RESOLVED by the K merge (`9053063`):** follow-up investigations were labelled "manual" in the web UI.
 
 ## Added after the K merge (phase 2, 2026-12-03, `9053063`)
@@ -93,3 +93,12 @@ G, H and I are merged and verified on main: `/verify` typecheck clean x4, contra
   - The "revised" seed pair puts a validated `cpu_saturation` follow-up over S1 fixtures. It is illustrative only, and S1 grading would call it misattributed.
 - **[K] `TRACEOPS_DEV_PORT`** sets the port of the dev fixture server (`src/api/dev-server.ts`) only. It is not an app setting, and `environment.md` §4 is unchanged.
 - **[K] `docs/assets/` is not in K's OWNERSHIP row**, although spec K §6 tells K to write there. The seed screenshots were committed from the K worktree. Add `docs/assets/` to the session row in the next ownership update.
+
+## Added after the M merge (phase 2, 2026-12-04, `57c8e99`)
+Review fixes are in `b71182c` (build log `docs/build-log/session-M-measure.md`). Left as they are:
+- **[M, contract-guardian should-fix] One hand-typed PromQL selector.** `onsets-cli.ts` reads the raw ELU sample times with `` `${METRICS.eventLoopUtilization}{service_name="${SERVICE}"}[<span>s]` ``. The name and service come from the contract, but the selector shape does not come from `renderPromql`. It is needed because `query_range` returns a regular grid, not the raw timestamps. It is measurement-only, and no runtime path uses it.
+- **[M, /code-review] demo-service imports traceops detector source by relative path** (`state-machine.ts`, `config.ts`, `detector.ts`). Their dependencies (`yaml`, pg) resolve only because npm hoists them. Spec M §4 allowed `state-machine.ts`.
+- **[M, /code-review] Sample spacing is computed over merged series.** The raw ELU selector can return both the old and new `service_instance_id`, so gaps near the deploy can be understated. This does not affect the decision rule, which uses onsets, not spacing.
+- **[M, /code-review] The replay and onset unit tests use synthetic `Sample[]` series** as inputs to pure functions. The live-detector comparison uses the S1/S2 fixtures.
+- **[M] The export-interval parse rule is written twice** (`src/otel.ts` and `scripts/measure/knobs.ts`). Both copies are tested.
+- **Per-run `app.log` / `recover-app.log` (57 MB) are git-ignored** and stay on disk in the M worktree's run directories only.

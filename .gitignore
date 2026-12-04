@@ -4,3 +4,6 @@ node_modules/
 spike/runs/
 apps/traceops/runs/
 .claude/settings.local.json
+# per-run app logs from measurement matrices (~57 MB per matrix): kept on disk, never committed
+docs/runs/measure-*/*/app.log
+docs/runs/measure-*/*/recover-app.log

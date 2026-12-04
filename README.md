@@ -178,8 +178,10 @@ All 12 runs passed the validity gate. Detection to report took 30–35 s, with 5
 </details>
 
 **Why S2 fails.** In each round, one S2 run put the right cause on top and still did not validate: round 2's `s2-20261119T191005Z` (`cpu_saturation`, 17 bare numbers) and round 3's `s2-20261119T205146Z` (`cpu_saturation`, summary 5 characters over the limit). The other four S2 runs blamed the decoy, the pool. Two structural reasons ([known gaps](docs/known-gaps.md#evaluation-design-s2)):
-- **The onsets tie, and the model sees them coarser still.** The investigator's `query_metric` returns 15 s steps (`METRIC_STEP_S`), and every p95 (latency, pool wait, query duration) goes through `rate(...[1m])`, so the model never sees the 5 s export. The raw 5 s data ties too: pool used, pool pending, event-loop delay and event-loop utilisation leave baseline in the same 5 s step. Finer export may not help either. Event-loop utilisation is measured on the starved event loop itself, which also runs the export timer, so the true lead of CPU over the pool may be under a second. "What moved first" cannot separate cause from effect. Only utilisation vs. queueing can.
+- **The onsets tie, and the model sees them coarser still.** The investigator's `query_metric` returns 15 s steps (`METRIC_STEP_S`), and every p95 (latency, pool wait, query duration) goes through `rate(...[1m])`, so the model never sees the 5 s export. The raw 5 s data ties too: pool used, pool pending, event-loop delay and event-loop utilisation leave baseline in the same 5 s step. Finer export may not help either. Event-loop utilisation is measured on the starved event loop itself, which also runs the export timer, so the true lead of CPU over the pool may be under a second. "What moved first" cannot separate cause from effect. Only utilisation vs. queueing can. Phase 2 measured this directly; see below.
 - **The distinguishing signal arrives too late.** The scenario's discriminator is that S2's pool *recovers when load drops*. The load drop comes ≥ 3 min after detection, but the investigation finishes about 35 s after detection, so the investigator can never see it.
+
+**Phase 2 measurement (session M, no LLM, 2026-12-03).** 8 live runs: S2 at 5 s and 1 s export, and S1 at 1 s. Finer resolution was measured and dropped. S2's fault is on from process start, so all signals saturate in the first sample: event-loop utilisation leads `pool_used` by 0–1 intervals at 1 s, and the pre-registered rule needed ≥ 2 intervals in ≥ 4/5 runs. Drop→resolve took 104–120 s in 5 of 6 S2 runs, well inside the 8 min cap. S1 never resolved, as expected. Full tables and the decision rule: [`docs/runs/MEASURE.md`](docs/runs/MEASURE.md).
 
 **What the UI shows.** The UI shows each report's validation **as stored at run time**. The incident list below (taken before the close-out run) therefore counts 6/17 validated, including the two runs that fail under v1.7. The v1.7 re-validation lives in `docs/runs/EVAL.md` and was not written back to the database.
 
@@ -208,7 +210,7 @@ TraceOps was built with Claude Code over a few days. Most of the code was writte
 
 Everything known to be missing or wrong is in [`docs/known-gaps.md`](docs/known-gaps.md), each item with its status.
 
-- **Phase 2: S2 done properly.** Make cause vs. effect decidable: finer onset resolution or a utilisation-vs-queueing comparison, plus a follow-up investigation after the load drop that re-checks open hypotheses against what recovered. Then repeat the evaluation with more runs.
+- **Phase 2: S2 done properly.** Make cause vs. effect decidable: a utilisation-vs-queueing comparison (finer onset resolution was [measured and dropped](docs/runs/MEASURE.md): 0–1 interval lead at 1 s), plus a follow-up investigation after the load drop that re-checks open hypotheses against what recovered. Then repeat the evaluation with more runs.
 - **Phase 3:** a traces tool (a fifth tool; the existing four stay unchanged), more scenarios beyond database pool problems, multi-agent investigation, and similar-incident retrieval (validated, human-confirmed reports only; matches are leads, never evidence).
 
 ## License
