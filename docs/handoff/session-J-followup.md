@@ -1,40 +1,43 @@
-# Handoff: session/J-followup (2026-12-03, 14:50 IST)
+# Handoff: session/J-followup (2026-12-04, follow-up session)
 
 ## Done and verified
-- §5.1 `resolve()`: the resolve and the `incident:<id>:followup:<reopen_count>` enqueue run in one transaction (`src/detector/incidents.ts`). `followupJobKey` is in `src/queue/enqueue.ts`.
-- §5.2–5.3 handler: `jobTrigger` maps the 4 key shapes, including followup. A stale follow-up writes no row, and its job ends `done` with `last_error='superseded_by_reopen'`. `follows_investigation_id` is set at claim time. `investigate()` is unchanged, and the follow-up gets nothing from the parent.
-- §5.4 prompt: `Resolved at <resolved_at>.` and the baseline wording change appear only when resolved. The open-incident prompts are byte-identical to main: the snapshot test was committed on main's code before the change (`test/investigator/prompt-snapshot.test.ts`).
-- §5.5 store: `createInvestigation` writes `follows_investigation_id`. New methods: `newestCompletedInEpisode` and `supersedeJob`.
-- All spec §5 tests except the runner's are written, and each was red before its change (see the build log).
-- `/verify` with Postgres: typecheck passes in all 4 workspaces. Tests: contracts 139/139, demo-service 16/16, app 643/643 (baseline 619), web 67/67, 0 skipped. **VERIFIED**
+- §5.6 runner (`apps/demo-service/scripts/run-scenario.ts`), v1.8 steps 4–6:
+  - step 4: drop to 6 rps until resolved, cap 480 s
+  - step 5: roll back to `FAULT=none, 1.0.0`, at most 5 min
+  - step 6: wait for follow-ups, at most 4 min
+- S2 `resolved_under_fault` = `resolved_at < tRollback` (S1: null). It is a pure function, unit-tested in `scripts/run-scenario.test.ts` (12 tests, red on stubs, then green).
+- `/verify` with Postgres: typecheck clean ×4; contracts 139/139, demo-service 62/62 (baseline 50), app 648/648, web 80/80, 0 skipped. **VERIFIED**
 - `/contract-check`: CONTRACTS UNCHANGED.
+- §6 live S2 run, DeepSeek, `docs/runs/s2-20261204T035626Z/`:
+  - valid
+  - resolved under the fault 110 s after the drop
+  - `auto` then `followup` (follows the auto one), both completed and validated, both reports stored
+- `docs/assets/phase2-followup.png`: a real screenshot of that incident page, showing both investigations.
 
 ## Done, not verified
-- No live run: the spec §6 live S2 run needs the new runner (below). Follow-up behaviour is proven only with the scripted provider, fixture tools and a real Postgres.
+- Nothing.
 
-## Not done (left on purpose: the runner depends on M)
-- **§5.6 runner** in `apps/demo-service/scripts/run-scenario.ts`, to do after M merges (M is editing the file):
-  - step 4: drop to 6 rps and poll `/api/incidents/summary` every 5 s until resolved. The cap is 8 min, or M's measured max + 1 min if that is lower.
-  - step 5: roll back to `FAULT=none, 1.0.0` until resolved, at most 5 min.
-  - step 6: wait for the follow-ups, at most 4 min.
-  - S2 `resolved_under_fault = resolved_at < rollback time` (S1: `null`), as a pure function with a unit test.
-- **§6 acceptance:** one live S2 run with `LLM_PROVIDER=deepseek`, saved to `docs/runs/s2-<UTC>/`. It shows `auto` then `followup` (linked to the auto investigation), both reports stored, and S2 valid.
+## Not done
+- Nothing from spec §5/§6.
 
 ## Deviations and proposals
-- None. No frozen file was needed.
-- Known gap, pinned by a test, not fixed: a follow-up can be claimed while the episode's initial investigation is still running. It then runs unlinked (`follows_investigation_id` NULL), with no waiting. In S1/S2 the initial investigation finishes ~37 s after detection, long before the resolve.
-  - **The main session should add this to `docs/known-gaps.md`.** That file is not owned by J.
-- Pre-existing flaky test, not touched: `handler.test.ts` › "a lease lost mid-handler…" failed once under full-suite load (it hit its 3 s wait cap), then passed on every re-run.
+- None. The drop cap is 480 s (the contract value; user's choice) rather than "M max + 1 min" = 180 s.
+- Result worth knowing (not a defect): both S2 reports rank `db_pool_exhaustion` high first. `gradeRun` gives misattributed for both; see `summary.json` → `investigations[].grade`.
 
 ## How to run it
 ```bash
-TRACEOPS_DATABASE_URL=postgres://traceops:traceops@localhost:5432/traceops npm test      # all workspaces, 0 skipped
-npm run typecheck
-CI=1 npx vitest run -w @traceops/app test/investigator/prompt-snapshot.test.ts           # byte-identical gate
+TRACEOPS_DATABASE_URL=postgres://traceops:traceops@localhost:5432/traceops npm test
+npx vitest run -w @traceops/demo-service scripts/run-scenario.test.ts
+# live (needs the TraceOps API on :4000; the runner checks /api/health first):
+npm run scenario -w apps/demo-service -- S2
 ```
 
 ## For the integrator
-- 5 commits, `3b1c68f..e82451f`. No dependency changes, `package-lock.json` untouched.
-- The `.snap` in `apps/traceops/test/investigator/__snapshots__/` is main's prompt text. Never update it with `-u`: a diff there means the initial prompt changed.
-- Five older detector tests now also expect the v1.8 `:followup:<n>` job in their job lists.
-- K (UI/API) can rely on `trigger='followup'` and `follows_investigation_id` being written. `listInvestigations` is unchanged.
+- Commits since main: 7ec6f4d (runner + test), 26bfc11 (run), 0813c4f (screenshot), plus this note. `package-lock.json` is untouched; nothing was pushed.
+- The run folder keeps the `load-run.ts` format (top-level files = the auto investigation). The follow-up's files are `followup-*.json`, and `summary.json.investigations` lists both.
+- M's `DROP_S` env is no longer read by the runner. `measure/run-matrix.sh` still sets it, so it is now a no-op there.
+- For main, `docs/known-gaps.md`:
+  - close the [K] "live-run screenshot is not done" item (lines ~91–92) and the "runner deferred" J item
+  - mark the two committed screenshots as seed, pointing to `phase2-followup.png`
+  - the K item "docs/assets/ is not in K's OWNERSHIP row" is resolved by efa0bc8
+- `docs/OWNERSHIP.md` still names the hook `guard-paths.sh`; the file is `guard-paths.mjs`.

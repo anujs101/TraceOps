@@ -20,9 +20,12 @@ const intervalS = Number(intervalArg);
 const PROM = flag('--prom') ?? process.env.PROMETHEUS_URL ?? 'http://localhost:9090';
 const OUT = flag('--out') ?? path.dirname(path.resolve(summaryPath));
 
-const run = JSON.parse(readFileSync(summaryPath, 'utf8')) as { scenario: string; times: Record<'tBaselineStart' | 'tDeploy' | 'tDrop' | 'tEnd', string> };
-const sec = (k: keyof typeof run.times) => Date.parse(run.times[k]) / 1000;
-const [t0, tDeploy, tDrop, tEnd] = [sec('tBaselineStart'), sec('tDeploy'), sec('tDrop'), sec('tEnd')];
+const run = JSON.parse(readFileSync(summaryPath, 'utf8')) as { scenario: string; times: Record<'tBaselineStart' | 'tDeploy' | 'tDrop' | 'tEnd', string> & { tDropEnd?: string } };
+const sec = (k: 'tBaselineStart' | 'tDeploy' | 'tDrop' | 'tEnd' | 'tDropEnd') => Date.parse(run.times[k]!) / 1000;
+// v1.8 runner (spec J §5.6) rolls back to FAULT=none after tDropEnd: the fault window, and so the replay, ends there.
+// Pre-v1.8 summaries (spec M's matrix) have no tDropEnd and end at tEnd, as before.
+const [t0, tDeploy, tDrop] = [sec('tBaselineStart'), sec('tDeploy'), sec('tDrop')];
+const tEnd = run.times.tDropEnd ? sec('tDropEnd') : sec('tEnd');
 const tTail = tEnd + 15;
 
 async function get(pathAndQuery: string): Promise<any> {

@@ -10,15 +10,19 @@
  *   1. baseline on FAULT=none, 1.0.0 at 30 rps for 7 min (contract: >= 90 s; see BASELINE_S)
  *   2. restart with the fault on 1.0.1 (simulated deploy), load continues
  *   3. keep load until the latency alert condition holds (detection.md: p95 > 1.0 s, fire_after 2 at 15 s), plus 3 min
- *   4. drop to 6 rps for >= 60 s
+ *   4. drop to 6 rps, fault still on, until the run's incident resolves (>= 60 s, cap 480 s)
+ *   5. roll back: restart on FAULT=none, 1.0.0 at 6 rps until the incident resolves, at most 5 min
+ *   6. wait until the incident's follow-up investigations have finished, at most 4 min
+ * Steps 4-6 read the TraceOps API (:4000), which must be running. S2's resolved_under_fault =
+ * the incident's resolved_at < the rollback time (scenario-db-pool.md v1.8); S1 records null.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderPromql, scenarioValid, SERVICE, type MetricName, type Scenario, type SignalSummary } from '@traceops/contracts';
+import { PORTS, renderPromql, scenarioValid, SERVICE, type Incident, type MetricName, type Scenario, type SignalSummary } from '@traceops/contracts';
 import { startLoad, type LoadHandle } from '../load/load';
-import { parseDropS, parseExportIntervalMs } from './measure/knobs';
+import { parseExportIntervalMs } from './measure/knobs';
 
 // ---- numbers taken from the contracts (do not tune here) ----
 // scenario-db-pool.md: baseline >= 90 s. 90 s is too short for the investigator's derived baseline window
@@ -31,7 +35,14 @@ const BASELINE_S = 420;
 const LOAD_RPS = 30;
 const LOW_STOCK_SHARE = 0.02;
 const DROP_RPS = 6;
-const DROP_S = parseDropS(process.env.DROP_S); // >= 60 s; default 60 (v1.7); the env is for measurement runs (spec M)
+// v1.8 step 4: until resolved, >= 60 s, cap 8 min (the contract value; M measured S2 drop -> resolved at
+// 14-120 s, docs/runs/MEASURE.md, so the cap is not reached in a normal S2 run). M's DROP_S env no longer applies.
+if (process.env.DROP_S !== undefined) throw new Error('DROP_S is no longer read: since v1.8 (spec J §5.6) the drop lasts until the incident resolves (>= 60 s, cap 480 s). Unset it.');
+const DROP_MIN_S = 60;
+const DROP_CAP_S = 480;
+const ROLLBACK_CAP_S = 300; // v1.8 step 5: at most 5 min
+const FOLLOWUP_CAP_S = 240; // spec J §5.6 step 6: at most 4 min
+const API_POLL_S = 5; // spec J §5.6: poll /api/incidents/summary every 5 s
 const EXPORT_INTERVAL_MS = parseExportIntervalMs(process.env.OTEL_METRIC_EXPORT_INTERVAL_MS); // recorded in the summary; checked at startup, dry runs included
 const AFTER_ALERT_S = 180; // "until the incident is detected, plus 3 min"
 const COOLDOWN_S = 300; // ">= 5 min between scenario runs that reuse service_name"
@@ -42,6 +53,7 @@ const ALERT_WAIT_CAP_S = 600;
 
 const PROM = process.env.PROMETHEUS_URL ?? 'http://localhost:9090';
 const APP = 'http://localhost:8080';
+const TRACEOPS_API = `http://127.0.0.1:${PORTS.traceopsApi}/api`;
 const HERE = path.dirname(fileURLToPath(import.meta.url ?? `file://${__filename}`));
 const SVC_DIR = path.resolve(HERE, '..');
 const RUNS = path.join(SVC_DIR, 'runs');
@@ -78,6 +90,36 @@ async function promRange(query: string, start: number, end: number): Promise<num
   const j = (await (await fetch(u)).json()) as { data: { result: { values: [number, string][] }[] } };
   return (j.data.result[0]?.values ?? []).map(([, v]) => Number(v)).filter(Number.isFinite);
 }
+// ---- TraceOps API (read-only) ----
+async function apiGet<T>(p: string): Promise<T> {
+  const r = await fetch(`${TRACEOPS_API}${p}`, { signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error(`GET /api${p} -> ${r.status}`);
+  return (await r.json()) as T;
+}
+type InvRow = { id: string; trigger: string; status: string; follows_investigation_id: string | null; started_at: string };
+/** The run's incident from GET /api/incidents/summary; undefined while none (or the API blips). */
+async function runIncident(sinceIso: string): Promise<RunIncident | undefined> {
+  try {
+    return findRunIncident(await apiGet<{ incident: RunIncident }[]>('/incidents/summary'), sinceIso);
+  } catch (e) {
+    log(`api: ${(e as Error).message}`);
+    return undefined;
+  }
+}
+/** Poll every API_POLL_S until the run's incident is resolved and minS has passed, or capS. */
+async function untilResolved(sinceIso: string, minS: number, capS: number, label: string): Promise<RunIncident | undefined> {
+  const t0 = Date.now();
+  let inc: RunIncident | undefined;
+  for (;;) {
+    inc = (await runIncident(sinceIso)) ?? inc; // an API blip on the last poll keeps the incident already seen
+    const el = (Date.now() - t0) / 1000;
+    if ((inc?.status === 'resolved' && el >= minS) || el >= capS) break;
+    await sleep(API_POLL_S);
+  }
+  log(`${label}: ${inc ? `incident ${inc.id} ${inc.status}${inc.resolved_at ? ` at ${inc.resolved_at}` : ''}` : 'no incident for this run'} after ${Math.round((Date.now() - t0) / 1000)}s`);
+  return inc;
+}
+
 const tpl = (m: MetricName) => renderPromql(m, SERVICE);
 const max = (xs: number[]) => (xs.length ? Math.max(...xs) : 0);
 
@@ -134,6 +176,7 @@ async function main() {
 
   if (await healthy()) throw new Error('something already listens on :8080; stop it first');
   if ((await fetch(`${PROM}/api/v1/status/buildinfo`).catch(() => undefined))?.ok !== true) throw new Error(`Prometheus not reachable at ${PROM}`);
+  if ((await fetch(`${TRACEOPS_API}/health`).catch(() => undefined))?.ok !== true) throw new Error(`TraceOps API not reachable at ${TRACEOPS_API} (steps 4-6 read the incident from it)`);
 
   // 0. cool-down: any demo-service sample inside the last 5 min means a previous run is too recent
   const recent = `count(count_over_time(${'nodejs_eventloop_utilization_ratio'}{service_name="${SERVICE}"}[${COOLDOWN_S}s]))`;
@@ -174,12 +217,36 @@ async function main() {
     log(alertFired ? `latency alert condition holds; load continues ${AFTER_ALERT_S}s` : `alert did not fire within ${ALERT_WAIT_CAP_S}s (script safety cap)`);
     if (alertFired) await sleep(AFTER_ALERT_S);
 
-    // 4. load drop
+    // 4. load drop, fault still on, until the run's incident resolves (>= 60 s, cap 480 s)
     load.stop();
     log(`${load && JSON.stringify(load.stats)}`);
     const tDrop = now();
     load = startLoad({ base: APP, rps: DROP_RPS, lowStockShare: LOW_STOCK_SHARE });
-    await sleep(DROP_S);
+    const sinceIso = iso(tDeploy);
+    let inc = await untilResolved(sinceIso, DROP_MIN_S, DROP_CAP_S, 'drop');
+    const tDropEnd = now();
+    if (inc?.status !== 'resolved') log(`!!! incident did not resolve under the fault within ${DROP_CAP_S}s`);
+
+    // 5. roll back to FAULT=none, 1.0.0 at 6 rps until resolved, at most 5 min
+    log('rollback: FAULT=none SERVICE_VERSION=1.0.0');
+    const tRollback = Date.now() / 1000; // to the ms: compared with the incident's ms-precision resolved_at
+    await stopApp(app);
+    app = startApp({ FAULT: 'none', SERVICE_VERSION: '1.0.0' }, appLog);
+    await waitHealthy();
+    if (inc === undefined) log('no incident for this run: the run is already invalid, skipping the rollback wait');
+    else if (inc.status !== 'resolved') inc = await untilResolved(sinceIso, 0, ROLLBACK_CAP_S, 'rollback');
+
+    // 6. wait until the incident's follow-up investigations have finished, at most 4 min
+    let invs: InvRow[] = [];
+    if (inc?.status === 'resolved') {
+      const t0 = Date.now();
+      for (;;) {
+        invs = await apiGet<InvRow[]>(`/incidents/${inc.id}/investigations`).catch(() => invs);
+        if (followupsDone(invs, inc.resolved_at!) || (Date.now() - t0) / 1000 >= FOLLOWUP_CAP_S) break;
+        await sleep(API_POLL_S);
+      }
+      log(`follow-ups: ${followupsDone(invs, inc.resolved_at!) ? 'finished' : `not finished within ${FOLLOWUP_CAP_S}s`} after ${Math.round((Date.now() - t0) / 1000)}s`);
+    }
     load.stop();
     const tEnd = now();
     await sleep(2 * EXPORT_INTERVAL_S); // let the last exports land before querying
@@ -189,11 +256,12 @@ async function main() {
     const baseP95 = await promRange(tpl('latency_p95'), tBaselineStart, tDeploy);
     const base5xx = await promRange(tpl('error_ratio_5xx'), tBaselineStart, tDeploy);
     const used = await promRange(tpl('pool_used'), tDeploy, tDrop);
-    const poolMaxSeries = await promRange(tpl('pool_max'), tDeploy, tEnd);
+    const poolMaxSeries = await promRange(tpl('pool_max'), tDeploy, tDropEnd);
     const poolMax = max(poolMaxSeries);
-    const timeouts = await promInstant(`sum(increase(db_client_connection_timeouts_total{service_name="${SERVICE}"}[${tEnd - tDeploy}s]))`, tEnd);
+    // fault-phase signals end at tDropEnd: the rollback restarts the process and resets the pool
+    const timeouts = await promInstant(`sum(increase(db_client_connection_timeouts_total{service_name="${SERVICE}"}[${tDropEnd - tDeploy}s]))`, tDropEnd);
     const elu = await promRange(tpl('eventloop_utilization'), tDeploy, tDrop);
-    const usedAfterDrop = await promInstant(tpl('pool_used'), tEnd);
+    const usedAfterDrop = await promInstant(tpl('pool_used'), tDropEnd);
 
     const summary: SignalSummary = {
       baseline_clean: baseP95.length > 0 && max(baseP95) < 0.5 && max(base5xx) === 0,
@@ -204,14 +272,16 @@ async function main() {
       pool_timeouts_increase: timeouts ?? 0,
       eventloop_utilization_max: max(elu),
       pool_used_after_load_drop: scenario === 'S1' ? (usedAfterDrop ?? null) : null,
-      // v1.8 (scenario-db-pool.md): not measured yet, so the S2 gate reports it. Session J measures it
-      // from the incident record (resolved_at before the rollback); S1 stays null.
-      resolved_under_fault: null,
+      // v1.8 (scenario-db-pool.md): from the incident record, resolved_at before the rollback; S1 null
+      resolved_under_fault: resolvedUnderFault(scenario, inc ? inc.resolved_at : undefined, tRollback),
     };
     const verdict = scenarioValid(scenario, summary);
-    const times = { tBaselineStart: iso(tBaselineStart), tDeploy: iso(tDeploy), tDrop: iso(tDrop), tEnd: iso(tEnd) };
-    writeFileSync(paths.summary, JSON.stringify({ scenario, times, summary, verdict, otel_export_interval_ms: EXPORT_INTERVAL_MS, drop_s: DROP_S }, null, 2));
-    console.log(JSON.stringify({ scenario, times, summary }, null, 2));
+    const times = { tBaselineStart: iso(tBaselineStart), tDeploy: iso(tDeploy), tDrop: iso(tDrop), tDropEnd: iso(tDropEnd), tRollback: iso(tRollback), tEnd: iso(tEnd) };
+    const incident = inc ? { id: inc.id, status: inc.status, detected_at: inc.detected_at, resolved_at: inc.resolved_at } : null;
+    const investigations = [...invs].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))
+      .map(({ id, trigger, status, follows_investigation_id }) => ({ id, trigger, status, follows_investigation_id }));
+    writeFileSync(paths.summary, JSON.stringify({ scenario, times, incident, investigations, summary, verdict, otel_export_interval_ms: EXPORT_INTERVAL_MS, drop_s: tDropEnd - tDrop }, null, 2));
+    console.log(JSON.stringify({ scenario, times, incident, investigations, summary }, null, 2));
     console.log(`scenarioValid('${scenario}') =>`, JSON.stringify(verdict));
     process.exitCode = verdict.valid ? 0 : 1;
   } finally {
@@ -220,7 +290,34 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(2);
-});
+// ---- pure helpers (unit-tested in run-scenario.test.ts) ----
+type RunIncident = Pick<Incident, 'id' | 'service' | 'detected_at' | 'status' | 'resolved_at'>;
+/** S2: the incident resolved before the rollback (fault still on). S1, or nothing to compare: null (not measured). */
+export function resolvedUnderFault(scenario: Scenario, resolvedAt: string | null | undefined, tRollbackS: number | null): boolean | null {
+  if (scenario !== 'S2' || resolvedAt === undefined || tRollbackS === null) return null;
+  if (resolvedAt === null) return false;
+  return Date.parse(resolvedAt) < tRollbackS * 1000;
+}
+/** The run's incident: the newest demo-service incident detected at or after the deploy (as scripts/s1-report.ts). */
+export function findRunIncident(rows: { incident: RunIncident }[], sinceIso: string): RunIncident | undefined {
+  const since = Date.parse(sinceIso);
+  return rows.map((r) => r.incident)
+    .filter((i) => i.service === SERVICE && Date.parse(i.detected_at) >= since)
+    .sort((x, y) => Date.parse(y.detected_at) - Date.parse(x.detected_at))[0];
+}
+/** Step 6 is over once a follow-up of this episode (started at/after the latest resolve) exists and none of the
+ * incident's investigations runs. A queued, unclaimed follow-up has no row yet, so this keeps waiting for it. */
+export function followupsDone(invs: { trigger: string; status: string; started_at: string }[], resolvedAtIso: string): boolean {
+  const since = Date.parse(resolvedAtIso);
+  return invs.some((i) => i.trigger === 'followup' && Date.parse(i.started_at) >= since) && invs.every((i) => i.status !== 'running');
+}
+
+// Run main() only when executed (tsx scripts/run-scenario.ts), not when the test imports the helpers.
+// realpath on both sides: argv[1] keeps symlinks as typed (e.g. /tmp vs /private/tmp on macOS), HERE does not.
+const realOrSelf = (p: string) => { try { return realpathSync(p); } catch { return p; } };
+if (process.argv[1] && realOrSelf(path.resolve(process.argv[1])) === realOrSelf(path.join(HERE, 'run-scenario.ts'))) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(2);
+  });
+}

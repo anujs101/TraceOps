@@ -67,3 +67,41 @@ Added `test/investigator/prompt-snapshot.test.ts` with 4 snapshots: `buildSystem
 - `/verify`: typecheck clean in all 4 workspaces. Tests: contracts 139/139, demo-service 16/16, app 643/643, web 67/67, 0 skipped. VERIFIED.
 - `/contract-check`: CONTRACTS UNCHANGED.
 - Handoff written to `docs/handoff/session-J-followup.md`. It lists the runner §5.6, the live S2 run, and the known-gaps entry, which the main session has to add.
+
+# Follow-up session (2026-12-04): runner §5.6, live S2 run, real screenshot
+
+## Step 0: ownership
+- Main committed efa0bc8, which adds `run-scenario.test.ts`, `docs/runs/` and `docs/assets/` to J's row. Merged into J (fast-forward).
+- Self-imposed rule: in `docs/runs/`, J writes only the new run folder. `EVAL-phase2.md` is untouched.
+
+## Step 1: runner (7ec6f4d)
+- `run-scenario.ts` implements v1.8 steps 4–6:
+  - step 4: drop to 6 rps with the fault on, polling `/api/incidents/summary` every 5 s until resolved (at least 60 s, cap 480 s)
+  - step 5: roll back to `FAULT=none, 1.0.0`, at most 5 min
+  - step 6: wait for follow-ups, at most 4 min
+- Cap: the user chose 480 s, the contract value. Spec §5.6 would also allow "M max + 1 min" = 180 s. M measured 14–120 s.
+- Pure helpers, exported: `resolvedUnderFault`, `findRunIncident`, `followupsDone`. `main()` runs only when the file is executed.
+- Fault-phase signals now end at `tDropEnd`, because the rollback resets the pool.
+- The summary adds `tDropEnd`, `tRollback`, the incident and its investigations. M's `DROP_S` env is no longer read; `knobs.ts` is untouched.
+- **Red→green:** `run-scenario.test.ts` had 12 failed against stubs (`Tests 12 failed (12)`), then 12 passed. demo-service went 50 → 62.
+- `/verify`: typecheck clean in all 4 workspaces; tests 139 / 62 / 648 / 80, 0 skipped. `/contract-check`: CONTRACTS UNCHANGED.
+
+## Step 2: live S2 run, DeepSeek (26bfc11)
+- Run `s2-20261204T035626Z`; `scenarioValid` S2 valid. The incident resolved **110 s after the drop, under the fault** (resolved 04:08:47.075Z, rollback 04:08:48Z).
+- Investigation 1: `auto`, completed, validated after repair.
+- Investigation 2: `followup`, completed, validated after repair, `follows_investigation_id` = the auto one. Both reports are stored.
+- Both reports put `db_pool_exhaustion` (high) on top, so `gradeRun` gives **misattributed** for both. This is a real result, not a J defect.
+- The app ran from this worktree with `--env-file` pointing at the main checkout's env file (user-approved). The env was never read. The key-pattern scan found 0 hits.
+
+## Step 3: screenshot (0813c4f)
+- `docs/assets/phase2-followup.png`: the incident page on live Postgres data (headless Chromium, cached Playwright build, no dependency added).
+- The seed screenshots are unchanged.
+
+## Review fixes (fix/J-runner, main session, 2026-12-04)
+contract-guardian: MERGE OK (0 blockers). /code-review: 4 important, 2 nits, all fixed:
+- `tRollback` is kept to the ms (it was floored to the second, so a resolve in the same second before the rollback read as not under the fault); test added.
+- The `main()` entry guard compares realpaths: through a symlinked path (/tmp → /private/tmp) it skipped `main()` and exited 0.
+- `followupsDone(invs, resolved_at)` counts only follow-ups started at/after the latest resolve (an earlier episode's follow-up no longer ends step 6); test added, red first.
+- A set `DROP_S` now fails at startup; `measure/run-matrix.sh` no longer passes it and is marked stale (needs the API, rolls back); `measure/onsets-cli.ts` ends the replay at `times.tDropEnd` when the summary has it.
+- Nits: `untilResolved` keeps the last incident seen if the final poll fails; no rollback wait when no incident was ever found.
+demo-service 62 → 64.

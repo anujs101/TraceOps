@@ -9,12 +9,14 @@
 # analysis.json, gate.json, meta.json.  Needs only lgtm + Postgres up; no TraceOps app, no LLM, reads no .env.
 # The matrix aborts ONLY on infrastructure failure (stack down, port busy, runner produced no summary).
 # A measurement result (invalid run, S2 not resolved within the 8 min cap, S1 never resolving) is recorded, never an abort.
+# STALE since the v1.8 runner (spec J §5.6, merged after M): the runner now needs the TraceOps API on :4000
+# (check_stack below refuses it), drops until resolved (cap 480 s) and rolls back. A re-run needs that reconciled.
 set -u
 setopt null_glob
 HERE=${0:A:h}
 REPO=${HERE:h:h:h:h}
 SVC=$REPO/apps/demo-service
-DROP_S=480
+DROP_S=480  # the runner's own drop cap (DROP_CAP_S), for the cap check below; NOT passed to the runner any more
 RECOVER_S=${RECOVER_S:-120}
 PROM=${PROMETHEUS_URL:-http://localhost:9090}
 DRY=0
@@ -56,7 +58,7 @@ for spec in $SPECS; do
   before_list=($SVC/runs/$SC-*-summary.json(N)); before=$(print -l -- $before_list | sort)
   COSTPID=""
   if [ $DRY = 0 ]; then ./apps/demo-service/scripts/measure/cost.sh $D/cost.jsonl 10 & COSTPID=$!; fi
-  OTEL_METRIC_EXPORT_INTERVAL_MS=$MS DROP_S=$DROP_S npm run scenario -w apps/demo-service -- $SC $([ $DRY = 1 ] && echo --dry-run) > $D/scenario.out 2>&1
+  OTEL_METRIC_EXPORT_INTERVAL_MS=$MS npm run scenario -w apps/demo-service -- $SC $([ $DRY = 1 ] && echo --dry-run) > $D/scenario.out 2>&1
   rc=$?
   [ -n "$COSTPID" ] && { sleep 12; kill $COSTPID 2>/dev/null; wait $COSTPID 2>/dev/null; }
   stop_app
