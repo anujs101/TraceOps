@@ -1,0 +1,44 @@
+matrix start 2026-12-03T19:37:02Z on 9bac0ab runs: S2:5000 S2:5000 S2:5000 S2:1000 S2:1000 S2:1000 S1:1000 S1:1000 dry=0 drop_s=480
+[1-S2-5000] start 2026-12-03T19:37:02Z load: load averages: 3.09 3.13 2.94
+[1-S2-5000] runner exit 1; scenarioValid('S2') => {"valid":false,"reasons":["resolution under the fault not measured"]}
+[1-S2-5000] analysis exit 0; gate {"v18":false,"v17":true}
+[1-S2-5000] replay detected_at=2026-12-03T19:44:34.000Z drop_to_resolved_s=104
+[1-S2-5000] done 2026-12-03T19:58:05Z
+[2-S2-5000] start 2026-12-03T19:58:05Z load: load averages: 3.46 2.95 2.80
+[2-S2-5000] runner exit 1; scenarioValid('S2') => {"valid":false,"reasons":["resolution under the fault not measured"]}
+[2-S2-5000] analysis exit 0; gate {"v18":false,"v17":true}
+[2-S2-5000] replay detected_at=2026-12-03T20:10:52.000Z drop_to_resolved_s=104
+[2-S2-5000] done 2026-12-03T20:24:23Z
+[3-S2-5000] start 2026-12-03T20:24:23Z load: load averages: 2.80 3.57 3.79
+[3-S2-5000] runner exit 1; scenarioValid('S2') => {"valid":false,"reasons":["resolution under the fault not measured"]}
+[3-S2-5000] analysis exit 0; gate {"v18":false,"v17":true}
+[3-S2-5000] replay detected_at=2026-12-03T20:37:10.000Z drop_to_resolved_s=105
+[3-S2-5000] done 2026-12-03T20:50:41Z
+[4-S2-1000] start 2026-12-03T20:50:41Z load: load averages: 1.33 1.64 2.08
+[4-S2-1000] runner exit 1; scenarioValid('S2') => {"valid":false,"reasons":["resolution under the fault not measured"]}
+[4-S2-1000] analysis exit 0; gate {"v18":false,"v17":true}
+[4-S2-1000] replay detected_at=2026-12-03T21:03:12.000Z drop_to_resolved_s=14
+[4-S2-1000] done 2026-12-03T21:16:43Z
+[5-S2-1000] start 2026-12-03T21:16:43Z load: load averages: 1.31 2.03 2.19
+[5-S2-1000] runner exit 1; scenarioValid('S2') => {"valid":false,"reasons":["resolution under the fault not measured"]}
+[5-S2-1000] analysis exit 0; gate {"v18":false,"v17":true}
+[5-S2-1000] replay detected_at=2026-12-03T21:29:30.000Z drop_to_resolved_s=120
+[5-S2-1000] done 2026-12-03T21:43:00Z
+[6-S2-1000] start 2026-12-03T21:43:01Z load: load averages: 1.37 1.95 2.09
+[6-S2-1000] runner exit 1; scenarioValid('S2') => {"valid":false,"reasons":["resolution under the fault not measured"]}
+[6-S2-1000] analysis exit 0; gate {"v18":false,"v17":true}
+[6-S2-1000] replay detected_at=2026-12-03T21:55:47.000Z drop_to_resolved_s=119
+[6-S2-1000] done 2026-12-03T22:09:18Z
+[7-S1-1000] start 2026-12-03T22:09:18Z load: load averages: 2.51 2.27 2.17
+[7-S1-1000] runner exit 0; scenarioValid('S1') => {"valid":true,"reasons":[]}
+[7-S1-1000] analysis exit 0; gate {"v18":true,"v17":true}
+[7-S1-1000] replay detected_at=2026-12-03T22:23:20.000Z drop_to_resolved_s=null
+[7-S1-1000] S1 did not resolve under the fault: expected (pass)
+[7-S1-1000] done 2026-12-03T22:36:51Z
+[8-S1-1000] start 2026-12-03T22:36:51Z load: load averages: 1.57 1.54 1.67
+[8-S1-1000] runner exit 0; scenarioValid('S1') => {"valid":true,"reasons":[]}
+[8-S1-1000] analysis exit 0; gate {"v18":true,"v17":true}
+[8-S1-1000] replay detected_at=2026-12-03T22:51:07.000Z drop_to_resolved_s=null
+[8-S1-1000] S1 did not resolve under the fault: expected (pass)
+[8-S1-1000] done 2026-12-03T23:04:38Z
+matrix done 2026-12-03T23:04:38Z load: load averages: 1.97 1.93 1.85

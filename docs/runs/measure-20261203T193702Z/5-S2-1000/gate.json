@@ -1,0 +1,12 @@
+{
+  "v18_printed": {
+    "valid": false,
+    "reasons": [
+      "resolution under the fault not measured"
+    ]
+  },
+  "v17": {
+    "valid": true,
+    "reasons": []
+  }
+}

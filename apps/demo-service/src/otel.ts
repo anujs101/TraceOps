@@ -21,6 +21,18 @@ const dropPgPool = ['db.client.connection.count', 'db.client.connection.max', 'd
   (instrumentName) => ({ instrumentName, meterName: PG_SCOPE, aggregation: { type: AggregationType.DROP as const } }),
 );
 
+// Measurement knob (spec M). telemetry.md §2 says 5 s: that stays the default; the env only overrides it.
+// Set-but-invalid is a startup error, never a silent fallback.
+function parseExportInterval(raw: string | undefined): number {
+  if (raw === undefined) return 5000;
+  if (!/^\d+$/.test(raw) || Number(raw) < 500) {
+    throw new Error(`invalid OTEL_METRIC_EXPORT_INTERVAL_MS ${JSON.stringify(raw)}: expected an integer >= 500`);
+  }
+  return Number(raw);
+}
+const exportIntervalMs = parseExportInterval(process.env.OTEL_METRIC_EXPORT_INTERVAL_MS);
+console.log(`otel: metric export interval ${exportIntervalMs} ms`);
+
 const OTLP = process.env.OTLP_ENDPOINT ?? 'http://localhost:4318';
 const sdk = new NodeSDK({
   resource: resourceFromAttributes({
@@ -31,7 +43,7 @@ const sdk = new NodeSDK({
   metricReaders: [
     new PeriodicExportingMetricReader({
       exporter: new OTLPMetricExporter({ url: `${OTLP}/v1/metrics` }),
-      exportIntervalMillis: 5000,
+      exportIntervalMillis: exportIntervalMs,
     }),
   ],
   views: dropPgPool,
