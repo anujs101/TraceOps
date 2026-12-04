@@ -1,0 +1,388 @@
+{
+  "investigation_id": "97d2b5d6-d038-4181-b276-05426e212787",
+  "report": {
+    "gaps": [
+      "Database-side latency and saturation metrics were not checked: calls for db_operation_p95 and a second follow-up metric were refused with budget_exhausted (ev_10, ev_11).",
+      "Host/CPU and memory metrics for the service were not queried.",
+      "Log search for the baseline/pre-onset window returned empty (ev_13), so pre-incident error absence rests on the volume query only.",
+      "A further log search to enumerate all error classes was cut off with budget_exhausted (ev_15).",
+      "An additional log_volume query was cut off with budget_exhausted (ev_16).",
+      "Recovery after 21:17:44Z was not observed; the last bucket is truncated and may reflect ingestion lag.",
+      "Deployment or configuration changes to pool settings around onset were not checked."
+    ],
+    "status": "probable_cause",
+    "summary": "At 21:17:28Z the demo-service connection pool saturated: pool_used reached the pool_max ceiling with no idle connections, pending requests queued, and pool wait p95 jumped to seconds with timeouts. Immediately after, request latency p95 and the 5xx ratio spiked. Logs show only \"timeout exceeded when trying to connect\" failures on /products with status 500, i.e. pool acquisition timeouts rather than database query errors, and no error lines in the baseline window. Info-log volume was flat before the cliff, so a traffic surge is not the primary driver; a slow database could not be checked.",
+    "timeline": [
+      {
+        "at": "2026-12-04T21:15:28.266Z",
+        "event": "Baseline: latency p95 at its floor, error ratio at {err_first}, no pool queueing.",
+        "evidence_ids": [
+          "ev_2",
+          "ev_3"
+        ]
+      },
+      {
+        "at": "2026-12-04T21:17:13.266Z",
+        "event": "pool_used rose further toward the pool ceiling, still with no queueing.",
+        "evidence_ids": [
+          "ev_5",
+          "ev_9"
+        ]
+      },
+      {
+        "at": "2026-12-04T21:17:26.845Z",
+        "event": "First sampled \"timeout exceeded when trying to connect\" error log line.",
+        "evidence_ids": [
+          "ev_12"
+        ]
+      },
+      {
+        "at": "2026-12-04T21:17:28.266Z",
+        "event": "Pool saturates: pool_used at the pool ceiling, pool_idle at zero, pool_pending {pend_max}, pool_wait_p95 {wait_max} s, timeouts begin.",
+        "evidence_ids": [
+          "ev_4",
+          "ev_5",
+          "ev_6",
+          "ev_7",
+          "ev_8",
+          "ev_9"
+        ]
+      },
+      {
+        "at": "2026-12-04T21:17:28.266Z",
+        "event": "Latency p95 and error_ratio_5xx jump sharply in the same bucket and continue rising.",
+        "evidence_ids": [
+          "ev_2",
+          "ev_3"
+        ]
+      },
+      {
+        "at": "2026-12-04T21:17:43.266Z",
+        "event": "Peak of the incident window: latency p95 {lat_max} s, pool_wait_p95 {wait_max} s, pool_timeout_rate {to_max} timeouts/s.",
+        "evidence_ids": [
+          "ev_2",
+          "ev_7",
+          "ev_8"
+        ]
+      },
+      {
+        "at": "2026-12-04T21:17:44.042Z",
+        "event": "Last sampled failure log in the window: \"request failed\" /connect timeout on /products with status {l1_status}.",
+        "evidence_ids": [
+          "ev_12",
+          "ev_14"
+        ]
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp_1",
+        "category": "db_pool_exhaustion",
+        "statement": "Exhaustion of the demo-service database connection pool caused the incident: pool_used reached pool_max at {pmax_max} connections with pool_idle at {idle_last}, pool_pending queued up to {pend_max} requests, and pool_wait_p95 rose to {wait_max} s with {to_max} timeouts/s, which then drove latency p95 to {lat_max} s and the 5xx ratio to {err_max}.",
+        "confidence": "high",
+        "supporting_observation_ids": [
+          "obs_1",
+          "obs_2",
+          "obs_3",
+          "obs_4",
+          "obs_5",
+          "obs_6",
+          "obs_7",
+          "obs_8"
+        ],
+        "contradicting_observation_ids": []
+      },
+      {
+        "id": "hyp_2",
+        "category": "dependency_latency",
+        "statement": "A slow database dependency downstream of the pool caused connections to be held until the pool was exhausted, since pool_used climbed to {used_last} of {pmax_max} connections and acquisition wait hit {wait_max} s before request latency peaked at {lat_max} s.",
+        "confidence": "low",
+        "supporting_observation_ids": [
+          "obs_1",
+          "obs_3",
+          "obs_5"
+        ],
+        "contradicting_observation_ids": [
+          "obs_7"
+        ]
+      },
+      {
+        "id": "hyp_3",
+        "category": "other",
+        "statement": "A request traffic surge caused the pool to saturate, given that pool_pending reached {pend_max} requests while pool_idle dropped to {idle_last}.",
+        "confidence": "low",
+        "supporting_observation_ids": [
+          "obs_2"
+        ],
+        "contradicting_observation_ids": [
+          "obs_9"
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "id": "obs_1",
+        "values": [
+          {
+            "key": "used_first",
+            "field": "first",
+            "value": 3,
+            "evidence_id": "ev_5"
+          },
+          {
+            "key": "used_last",
+            "field": "last",
+            "value": 10,
+            "evidence_id": "ev_5"
+          },
+          {
+            "key": "pmax_max",
+            "field": "max",
+            "value": 10,
+            "evidence_id": "ev_9"
+          }
+        ],
+        "statement": "pool_used climbed from {used_first} to {used_last} connections and reached pool_max of {pmax_max} by 21:17:28Z.",
+        "evidence_ids": [
+          "ev_5",
+          "ev_9"
+        ]
+      },
+      {
+        "id": "obs_2",
+        "values": [
+          {
+            "key": "pend_max",
+            "field": "max",
+            "value": 58,
+            "evidence_id": "ev_4"
+          },
+          {
+            "key": "idle_last",
+            "field": "last",
+            "value": 0,
+            "evidence_id": "ev_6"
+          }
+        ],
+        "statement": "pool_pending went from zero to {pend_max} queued requests in the 21:17:28Z bucket while pool_idle fell to {idle_last}.",
+        "evidence_ids": [
+          "ev_4",
+          "ev_6"
+        ]
+      },
+      {
+        "id": "obs_3",
+        "values": [
+          {
+            "key": "wait_first",
+            "field": "first",
+            "value": 0.0009533306869244394,
+            "evidence_id": "ev_7"
+          },
+          {
+            "key": "wait_max",
+            "field": "max",
+            "value": 2.440163297045101,
+            "evidence_id": "ev_7"
+          }
+        ],
+        "statement": "pool_wait_p95 jumped from a baseline of about {wait_first} s to {wait_max} s, peaking at 21:17:43Z.",
+        "evidence_ids": [
+          "ev_7"
+        ]
+      },
+      {
+        "id": "obs_4",
+        "values": [
+          {
+            "key": "to_max",
+            "field": "max",
+            "value": 13.15301694329184,
+            "evidence_id": "ev_8"
+          }
+        ],
+        "statement": "pool_timeout_rate reached {to_max} timeouts/s in the 21:17:43Z bucket, with timeout series only present from 21:17:28Z onward.",
+        "evidence_ids": [
+          "ev_8"
+        ]
+      },
+      {
+        "id": "obs_5",
+        "values": [
+          {
+            "key": "lat_first",
+            "field": "first",
+            "value": 0.008718537410901834,
+            "evidence_id": "ev_2"
+          },
+          {
+            "key": "lat_max",
+            "field": "max",
+            "value": 2.340412131246281,
+            "evidence_id": "ev_2"
+          }
+        ],
+        "statement": "HTTP latency p95 rose from a baseline of {lat_first} s to {lat_max} s, with the maximum at 21:17:43Z.",
+        "evidence_ids": [
+          "ev_2"
+        ]
+      },
+      {
+        "id": "obs_6",
+        "values": [
+          {
+            "key": "err_first",
+            "field": "first",
+            "value": 0,
+            "evidence_id": "ev_3"
+          },
+          {
+            "key": "err_max",
+            "field": "max",
+            "value": 0.46996053387831377,
+            "evidence_id": "ev_3"
+          }
+        ],
+        "statement": "error_ratio_5xx rose from {err_first} to {err_max} across the last two buckets of the window.",
+        "evidence_ids": [
+          "ev_3"
+        ]
+      },
+      {
+        "id": "obs_7",
+        "values": [
+          {
+            "key": "pat_first",
+            "field": "p1.count",
+            "value": 500,
+            "evidence_id": "ev_12"
+          },
+          {
+            "key": "pat_last",
+            "field": "sampled_lines",
+            "value": 500,
+            "evidence_id": "ev_12"
+          },
+          {
+            "key": "pat_count",
+            "field": "p1.count",
+            "value": 500,
+            "evidence_id": "ev_12"
+          }
+        ],
+        "statement": "The dominant error pattern in the incident window is \"request failed\" with exception \"timeout exceeded when trying to connect\" on service version 1.0.1, seen from {pat_first} to {pat_last}, covering {pat_count} sampled lines.",
+        "evidence_ids": [
+          "ev_12"
+        ]
+      },
+      {
+        "id": "obs_8",
+        "values": [
+          {
+            "key": "l1_status",
+            "field": "l1.status",
+            "value": 500,
+            "evidence_id": "ev_14"
+          }
+        ],
+        "statement": "Sampled failure logs show route /products with status {l1_status} on each returned line, all carrying the connect-timeout exception.",
+        "evidence_ids": [
+          "ev_14"
+        ]
+      },
+      {
+        "id": "obs_9",
+        "values": [
+          {
+            "key": "err_sum",
+            "field": "error.sum",
+            "value": 889,
+            "evidence_id": "ev_1"
+          },
+          {
+            "key": "info_min",
+            "field": "info.min",
+            "value": 340,
+            "evidence_id": "ev_1"
+          },
+          {
+            "key": "info_max",
+            "field": "info.max",
+            "value": 1750,
+            "evidence_id": "ev_1"
+          }
+        ],
+        "statement": "Error log volume totalled {err_sum} lines in the single complete minute bucket, while info log volume stayed between {info_min} and {info_max} lines per minute before the last incomplete bucket.",
+        "evidence_ids": [
+          "ev_1"
+        ]
+      }
+    ],
+    "recommendations": [
+      {
+        "risk": "medium",
+        "action": "Raise or right-size the connection pool limit and add headroom above observed concurrency for demo-service.",
+        "rationale": "The pool was fully saturated at pool_max with queueing and acquisition timeouts, which preceded the latency and 5xx spike.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Instrument and alert on pool_pending, pool_idle and pool_wait_p95 directly, with a paging threshold well below the saturation values seen here.",
+        "rationale": "Pool saturation is the earliest-onset signal and gave a lead time over the SLO breaches.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "medium",
+        "action": "Audit connection handling on the /products route for connections held too long or leaked, and trace where the used connections accumulated before saturation.",
+        "rationale": "pool_used climbed steadily before the cliff under flat log volume, suggesting connections were being held longer rather than a load spike.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Profile database query latency and DB-side saturation for the /products queries during the onset window.",
+        "rationale": "Slow downstream work would consume pooled connections until exhaustion; the metric that would have shown it was not retrieved.",
+        "hypothesis_id": "hyp_2"
+      },
+      {
+        "risk": "medium",
+        "action": "Review request rate and concurrency limits (admission control, per-route concurrency caps) for the service.",
+        "rationale": "If a sudden burst drove queueing, capping in-flight work protects the pool.",
+        "hypothesis_id": "hyp_3"
+      }
+    ]
+  },
+  "validation": "passed",
+  "violations": [],
+  "warnings": [],
+  "repair_attempted": true,
+  "attempts": [
+    {
+      "round": 0,
+      "warnings": [],
+      "validation": "failed",
+      "violations": [
+        {
+          "path": "observations.6.statement",
+          "rule": "V3",
+          "message": "placeholder {pat_count} has no value"
+        },
+        {
+          "path": "timeline.1.event",
+          "rule": "V3",
+          "message": "unbound quantity \"8\" — use a {key} placeholder bound in values"
+        },
+        {
+          "path": "timeline.4.event",
+          "rule": "V3",
+          "message": "unbound quantity \"2.13\" — use a {key} placeholder bound in values"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "warnings": [],
+      "validation": "passed",
+      "violations": []
+    }
+  ]
+}

@@ -1,0 +1,1307 @@
+[
+  {
+    "id": "ev_1",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "log_volume",
+    "source": "loki",
+    "args": {
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "sum by (severity_text) (count_over_time({service_name=\"demo-service\"}[60s]))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "error": null,
+      "status": "ok",
+      "step_s": 60,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "by_severity": {
+        "info": {
+          "stats": {
+            "avg": 1415.6,
+            "max": 1752,
+            "min": 209,
+            "sum": 7078,
+            "last": 209,
+            "first": 1752,
+            "points": 5
+          },
+          "series": [
+            [
+              "2026-12-04T20:55:00.000Z",
+              1752
+            ],
+            [
+              "2026-12-04T20:56:00.000Z",
+              1751
+            ],
+            [
+              "2026-12-04T20:57:00.000Z",
+              1752
+            ],
+            [
+              "2026-12-04T20:58:00.000Z",
+              1614
+            ],
+            [
+              "2026-12-04T20:59:00.000Z",
+              209
+            ]
+          ]
+        },
+        "warn": {
+          "stats": {
+            "avg": 5.8,
+            "max": 8,
+            "min": 1,
+            "sum": 29,
+            "last": 1,
+            "first": 8,
+            "points": 5
+          },
+          "series": [
+            [
+              "2026-12-04T20:55:00.000Z",
+              8
+            ],
+            [
+              "2026-12-04T20:56:00.000Z",
+              7
+            ],
+            [
+              "2026-12-04T20:57:00.000Z",
+              7
+            ],
+            [
+              "2026-12-04T20:58:00.000Z",
+              6
+            ],
+            [
+              "2026-12-04T20:59:00.000Z",
+              1
+            ]
+          ]
+        },
+        "error": {
+          "stats": {
+            "avg": 111,
+            "max": 176,
+            "min": 46,
+            "sum": 222,
+            "last": 176,
+            "first": 46,
+            "points": 2
+          },
+          "series": [
+            [
+              "2026-12-04T20:58:00.000Z",
+              46
+            ],
+            [
+              "2026-12-04T20:59:00.000Z",
+              176
+            ]
+          ]
+        }
+      },
+      "evidence_id": "ev_1"
+    },
+    "stats": {
+      "info.avg": 1415.6,
+      "info.max": 1752,
+      "info.min": 209,
+      "info.sum": 7078,
+      "warn.avg": 5.8,
+      "warn.max": 8,
+      "warn.min": 1,
+      "warn.sum": 29,
+      "error.avg": 111,
+      "error.max": 176,
+      "error.min": 46,
+      "error.sum": 222,
+      "info.last": 209,
+      "total.sum": 7329,
+      "warn.last": 1,
+      "error.last": 176,
+      "info.first": 1752,
+      "warn.first": 8,
+      "error.first": 46,
+      "info.points": 5,
+      "warn.points": 5,
+      "error.points": 2
+    },
+    "duration_ms": 42,
+    "created_at": "2026-12-04T20:58:14.675Z"
+  },
+  {
+    "id": "ev_2",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "latency_p95",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"demo-service\"}[1m])))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.5022213966807337,
+        "max": 2.545675965303961,
+        "min": 0.008177631578947363,
+        "last": 2.545675965303961,
+        "first": 0.008222560975609756,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:58:13.126Z",
+      "metric": "latency_p95",
+      "series": [
+        [
+          "2026-12-04T20:55:58.126Z",
+          0.008222560975609756
+        ],
+        [
+          "2026-12-04T20:56:13.126Z",
+          0.008369109947643973
+        ],
+        [
+          "2026-12-04T20:56:28.126Z",
+          0.008400252525252528
+        ],
+        [
+          "2026-12-04T20:56:43.126Z",
+          0.00842890995260663
+        ],
+        [
+          "2026-12-04T20:56:58.126Z",
+          0.008453124999999997
+        ],
+        [
+          "2026-12-04T20:57:13.126Z",
+          0.008177631578947363
+        ],
+        [
+          "2026-12-04T20:57:28.126Z",
+          0.008199197860962563
+        ],
+        [
+          "2026-12-04T20:57:43.126Z",
+          0.24889471351016262
+        ],
+        [
+          "2026-12-04T20:57:58.126Z",
+          2.16939250015219
+        ],
+        [
+          "2026-12-04T20:58:13.126Z",
+          2.545675965303961
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "evidence_id": "ev_2"
+    },
+    "stats": {
+      "avg": 0.5022213966807337,
+      "max": 2.545675965303961,
+      "min": 0.008177631578947363,
+      "last": 2.545675965303961,
+      "first": 0.008222560975609756,
+      "points": 10
+    },
+    "duration_ms": 2,
+    "created_at": "2026-12-04T20:58:14.679Z"
+  },
+  {
+    "id": "ev_3",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "latency_p95",
+      "window": {
+        "end": "2026-12-04T20:55:58.126Z",
+        "start": "2026-12-04T20:53:43.124Z"
+      }
+    },
+    "rendered_query": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"demo-service\"}[1m])))",
+    "window": {
+      "start": "2026-12-04T20:53:43.124Z",
+      "end": "2026-12-04T20:55:58.126Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.008270490976651532,
+        "max": 0.008417512690355332,
+        "min": 0.008137640449438202,
+        "last": 0.008222560975609756,
+        "first": 0.008417512690355332,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:53:43.124Z",
+      "metric": "latency_p95",
+      "series": [
+        [
+          "2026-12-04T20:53:43.124Z",
+          0.008417512690355332
+        ],
+        [
+          "2026-12-04T20:53:58.124Z",
+          0.008332901554404139
+        ],
+        [
+          "2026-12-04T20:54:13.124Z",
+          0.008137640449438202
+        ],
+        [
+          "2026-12-04T20:54:28.124Z",
+          0.008223076923076921
+        ],
+        [
+          "2026-12-04T20:54:43.124Z",
+          0.00817179487179487
+        ],
+        [
+          "2026-12-04T20:54:58.124Z",
+          0.008270334928229666
+        ],
+        [
+          "2026-12-04T20:55:13.124Z",
+          0.00831773399014778
+        ],
+        [
+          "2026-12-04T20:55:28.124Z",
+          0.00833421052631579
+        ],
+        [
+          "2026-12-04T20:55:43.124Z",
+          0.008277142857142854
+        ],
+        [
+          "2026-12-04T20:55:58.124Z",
+          0.008222560975609756
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:55:58.126Z",
+        "start": "2026-12-04T20:53:43.124Z"
+      },
+      "evidence_id": "ev_3"
+    },
+    "stats": {
+      "avg": 0.008270490976651532,
+      "max": 0.008417512690355332,
+      "min": 0.008137640449438202,
+      "last": 0.008222560975609756,
+      "first": 0.008417512690355332,
+      "points": 10
+    },
+    "duration_ms": 1,
+    "created_at": "2026-12-04T20:58:14.681Z"
+  },
+  {
+    "id": "ev_4",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_pending",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "sum(last_over_time(db_client_connection_pending_requests{service_name=\"demo-service\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "requests",
+      "error": null,
+      "stats": {
+        "avg": 12.1,
+        "max": 60,
+        "min": 0,
+        "last": 57,
+        "first": 0,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:57:58.126Z",
+      "metric": "pool_pending",
+      "series": [
+        [
+          "2026-12-04T20:55:58.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:56:13.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:56:28.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:56:43.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:56:58.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:57:13.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:57:28.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:57:43.126Z",
+          4
+        ],
+        [
+          "2026-12-04T20:57:58.126Z",
+          60
+        ],
+        [
+          "2026-12-04T20:58:13.126Z",
+          57
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "evidence_id": "ev_4"
+    },
+    "stats": {
+      "avg": 12.1,
+      "max": 60,
+      "min": 0,
+      "last": 57,
+      "first": 0,
+      "points": 10
+    },
+    "duration_ms": 2,
+    "created_at": "2026-12-04T20:58:14.684Z"
+  },
+  {
+    "id": "ev_5",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_used",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "sum(last_over_time(db_client_connection_count{service_name=\"demo-service\",db_client_connection_state=\"used\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "connections",
+      "error": null,
+      "stats": {
+        "avg": 3.2,
+        "max": 10,
+        "min": 0,
+        "last": 10,
+        "first": 0,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:57:43.126Z",
+      "metric": "pool_used",
+      "series": [
+        [
+          "2026-12-04T20:55:58.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:56:13.126Z",
+          1
+        ],
+        [
+          "2026-12-04T20:56:28.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:56:43.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:56:58.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:57:13.126Z",
+          1
+        ],
+        [
+          "2026-12-04T20:57:28.126Z",
+          0
+        ],
+        [
+          "2026-12-04T20:57:43.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:57:58.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:58:13.126Z",
+          10
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "evidence_id": "ev_5"
+    },
+    "stats": {
+      "avg": 3.2,
+      "max": 10,
+      "min": 0,
+      "last": 10,
+      "first": 0,
+      "points": 10
+    },
+    "duration_ms": 2,
+    "created_at": "2026-12-04T20:58:15.927Z"
+  },
+  {
+    "id": "ev_6",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_max",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "max(last_over_time(db_client_connection_max{service_name=\"demo-service\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "connections",
+      "error": null,
+      "stats": {
+        "avg": 10,
+        "max": 10,
+        "min": 10,
+        "last": 10,
+        "first": 10,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:55:58.126Z",
+      "metric": "pool_max",
+      "series": [
+        [
+          "2026-12-04T20:55:58.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:56:13.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:56:28.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:56:43.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:56:58.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:57:13.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:57:28.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:57:43.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:57:58.126Z",
+          10
+        ],
+        [
+          "2026-12-04T20:58:13.126Z",
+          10
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "evidence_id": "ev_6"
+    },
+    "stats": {
+      "avg": 10,
+      "max": 10,
+      "min": 10,
+      "last": 10,
+      "first": 10,
+      "points": 10
+    },
+    "duration_ms": 1,
+    "created_at": "2026-12-04T20:58:15.930Z"
+  },
+  {
+    "id": "ev_7",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "db_operation_p95",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "histogram_quantile(0.95, sum by (le) (rate(db_client_operation_duration_seconds_bucket{service_name=\"demo-service\"}[1m])))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.12873338772139623,
+        "max": 0.4890842529483164,
+        "min": 0.004702545454545454,
+        "last": 0.4890842529483164,
+        "first": 0.004722666666666666,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:58:13.126Z",
+      "metric": "db_operation_p95",
+      "series": [
+        [
+          "2026-12-04T20:55:58.126Z",
+          0.004722666666666666
+        ],
+        [
+          "2026-12-04T20:56:13.126Z",
+          0.004717918391484329
+        ],
+        [
+          "2026-12-04T20:56:28.126Z",
+          0.004714759928867813
+        ],
+        [
+          "2026-12-04T20:56:43.126Z",
+          0.004719388954171563
+        ],
+        [
+          "2026-12-04T20:56:58.126Z",
+          0.004713305736250739
+        ],
+        [
+          "2026-12-04T20:57:13.126Z",
+          0.004702545454545454
+        ],
+        [
+          "2026-12-04T20:57:28.126Z",
+          0.004714458560193588
+        ],
+        [
+          "2026-12-04T20:57:43.126Z",
+          0.319620253122855
+        ],
+        [
+          "2026-12-04T20:57:58.126Z",
+          0.4456243274506106
+        ],
+        [
+          "2026-12-04T20:58:13.126Z",
+          0.4890842529483164
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "evidence_id": "ev_7"
+    },
+    "stats": {
+      "avg": 0.12873338772139623,
+      "max": 0.4890842529483164,
+      "min": 0.004702545454545454,
+      "last": 0.4890842529483164,
+      "first": 0.004722666666666666,
+      "points": 10
+    },
+    "duration_ms": 3,
+    "created_at": "2026-12-04T20:58:15.935Z"
+  },
+  {
+    "id": "ev_8",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "eventloop_delay_p99",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "max(last_over_time(nodejs_eventloop_delay_p99_seconds{service_name=\"demo-service\"}[15s]))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "s",
+      "error": null,
+      "stats": {
+        "avg": 0.1430249462,
+        "max": 0.602406911,
+        "min": 0.012681215,
+        "last": 0.602406911,
+        "first": 0.012861439,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:58:13.126Z",
+      "metric": "eventloop_delay_p99",
+      "series": [
+        [
+          "2026-12-04T20:55:58.126Z",
+          0.012861439
+        ],
+        [
+          "2026-12-04T20:56:13.126Z",
+          0.012967935
+        ],
+        [
+          "2026-12-04T20:56:28.126Z",
+          0.012877823
+        ],
+        [
+          "2026-12-04T20:56:43.126Z",
+          0.012869631
+        ],
+        [
+          "2026-12-04T20:56:58.126Z",
+          0.012787711
+        ],
+        [
+          "2026-12-04T20:57:13.126Z",
+          0.012681215
+        ],
+        [
+          "2026-12-04T20:57:28.126Z",
+          0.012861439
+        ],
+        [
+          "2026-12-04T20:57:43.126Z",
+          0.306708479
+        ],
+        [
+          "2026-12-04T20:57:58.126Z",
+          0.431226879
+        ],
+        [
+          "2026-12-04T20:58:13.126Z",
+          0.602406911
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "evidence_id": "ev_8"
+    },
+    "stats": {
+      "avg": 0.1430249462,
+      "max": 0.602406911,
+      "min": 0.012681215,
+      "last": 0.602406911,
+      "first": 0.012861439,
+      "points": 10
+    },
+    "duration_ms": 2,
+    "created_at": "2026-12-04T20:58:15.939Z"
+  },
+  {
+    "id": "ev_9",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "request_rate",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      }
+    },
+    "rendered_query": "sum(rate(http_server_request_duration_seconds_count{service_name=\"demo-service\"}[1m]))",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "unit": "req/s",
+      "error": null,
+      "stats": {
+        "avg": 28.754925315688286,
+        "max": 29.217119377477182,
+        "min": 27.197300475594304,
+        "last": 27.197300475594304,
+        "first": 29.19363048062241,
+        "points": 10
+      },
+      "max_at": "2026-12-04T20:57:28.126Z",
+      "metric": "request_rate",
+      "series": [
+        [
+          "2026-12-04T20:55:58.126Z",
+          29.19363048062241
+        ],
+        [
+          "2026-12-04T20:56:13.126Z",
+          29.19416116776645
+        ],
+        [
+          "2026-12-04T20:56:28.126Z",
+          29.212339350311755
+        ],
+        [
+          "2026-12-04T20:56:43.126Z",
+          29.196284109295178
+        ],
+        [
+          "2026-12-04T20:56:58.126Z",
+          29.216057014035343
+        ],
+        [
+          "2026-12-04T20:57:13.126Z",
+          29.180757063379513
+        ],
+        [
+          "2026-12-04T20:57:28.126Z",
+          29.217119377477182
+        ],
+        [
+          "2026-12-04T20:57:43.126Z",
+          28.62465403912377
+        ],
+        [
+          "2026-12-04T20:57:58.126Z",
+          27.31695007927696
+        ],
+        [
+          "2026-12-04T20:58:13.126Z",
+          27.197300475594304
+        ]
+      ],
+      "status": "ok",
+      "step_s": 15,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "evidence_id": "ev_9"
+    },
+    "stats": {
+      "avg": 28.754925315688286,
+      "max": 29.217119377477182,
+      "min": 27.197300475594304,
+      "last": 27.197300475594304,
+      "first": 29.19363048062241,
+      "points": 10
+    },
+    "duration_ms": 2,
+    "created_at": "2026-12-04T20:58:15.942Z"
+  },
+  {
+    "id": "ev_10",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "log_patterns",
+    "source": "loki",
+    "args": {
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "severity": "error"
+    },
+    "rendered_query": "{service_name=\"demo-service\"} | severity_text=\"error\"",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "error": null,
+      "status": "ok",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "patterns": [
+        {
+          "rank": 1,
+          "count": 222,
+          "last_at": "2026-12-04T20:58:13.426Z",
+          "message": "request failed",
+          "first_at": "2026-12-04T20:57:53.490Z",
+          "severity_text": "error",
+          "service_versions": [
+            "1.0.1"
+          ],
+          "exception_message": "timeout exceeded when trying to connect"
+        }
+      ],
+      "evidence_id": "ev_10",
+      "sampled_lines": 222
+    },
+    "stats": {
+      "p1.count": 222,
+      "sampled_lines": 222
+    },
+    "duration_ms": 60,
+    "created_at": "2026-12-04T20:58:17.102Z"
+  },
+  {
+    "id": "ev_11",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "search_logs",
+    "source": "loki",
+    "args": {
+      "limit": 15,
+      "match": null,
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "severity": "error"
+    },
+    "rendered_query": "{service_name=\"demo-service\"} | severity_text=\"error\"",
+    "window": {
+      "start": "2026-12-04T20:55:58.126Z",
+      "end": "2026-12-04T20:58:13.539Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "error": null,
+      "lines": [
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:13.426Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:13.426Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:13.426Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:13.426Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/orders",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:13.425Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/orders",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.908Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.908Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.908Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.908Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.908Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.908Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.908Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.391Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.391Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        },
+        {
+          "route": "/products",
+          "status": 500,
+          "message": "request failed",
+          "timestamp": "2026-12-04T20:58:12.391Z",
+          "duration_ms": null,
+          "severity_text": "error",
+          "exception_type": "Error",
+          "service_version": "1.0.1",
+          "exception_message": "timeout exceeded when trying to connect"
+        }
+      ],
+      "status": "ok",
+      "window": {
+        "end": "2026-12-04T20:58:13.539Z",
+        "start": "2026-12-04T20:55:58.126Z"
+      },
+      "truncated": true,
+      "evidence_id": "ev_11"
+    },
+    "stats": {
+      "l1.status": 500,
+      "l2.status": 500,
+      "l3.status": 500,
+      "l4.status": 500,
+      "l5.status": 500,
+      "l6.status": 500,
+      "l7.status": 500,
+      "l8.status": 500,
+      "l9.status": 500,
+      "l10.status": 500,
+      "l11.status": 500,
+      "l12.status": 500,
+      "l13.status": 500,
+      "l14.status": 500,
+      "l15.status": 500,
+      "lines_returned": 15
+    },
+    "duration_ms": 16,
+    "created_at": "2026-12-04T20:58:17.119Z"
+  },
+  {
+    "id": "ev_12",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "pool_timeout_rate",
+      "window": "incident"
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+    "result": {
+      "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_12"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T20:58:17.120Z"
+  },
+  {
+    "id": "ev_13",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "query_metric",
+    "source": "prometheus",
+    "args": {
+      "metric": "db_operation_p95",
+      "window": "baseline"
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+    "result": {
+      "error": "budget_exhausted: query_metric limit reached (8 of 12 calls); the remaining calls are reserved for log tools (log_volume, log_patterns, search_logs). This refused call did not use up a call.",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_13"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T20:58:17.121Z"
+  },
+  {
+    "id": "ev_14",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "log_patterns",
+    "source": "loki",
+    "args": {
+      "window": {
+        "end": "2026-12-04T20:55:58.126Z",
+        "start": "2026-12-04T20:53:43.124Z"
+      },
+      "severity": "warn"
+    },
+    "rendered_query": "{service_name=\"demo-service\"} | severity_text=\"warn\"",
+    "window": {
+      "start": "2026-12-04T20:53:43.124Z",
+      "end": "2026-12-04T20:55:58.126Z"
+    },
+    "status": "ok",
+    "error": null,
+    "result": {
+      "error": null,
+      "status": "ok",
+      "window": {
+        "end": "2026-12-04T20:55:58.126Z",
+        "start": "2026-12-04T20:53:43.124Z"
+      },
+      "patterns": [
+        {
+          "rank": 1,
+          "count": 16,
+          "last_at": "2026-12-04T20:55:52.842Z",
+          "message": "order rejected",
+          "first_at": "2026-12-04T20:53:47.293Z",
+          "severity_text": "warn",
+          "service_versions": [
+            "1.0.0"
+          ],
+          "exception_message": null
+        }
+      ],
+      "evidence_id": "ev_14",
+      "sampled_lines": 16
+    },
+    "stats": {
+      "p1.count": 16,
+      "sampled_lines": 16
+    },
+    "duration_ms": 22,
+    "created_at": "2026-12-04T20:58:18.274Z"
+  },
+  {
+    "id": "ev_15",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "search_logs",
+    "source": "loki",
+    "args": {
+      "limit": 20,
+      "match": {
+        "field": "message",
+        "contains": "timeout exceeded when trying to connect"
+      },
+      "window": {
+        "end": "2026-12-04T20:57:58.126Z",
+        "start": "2026-12-04T19:57:58.126Z"
+      },
+      "severity": null
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: the tool budget is used up; write your report now",
+    "result": {
+      "error": "budget_exhausted: the tool budget is used up; write your report now",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_15"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T20:58:18.275Z"
+  },
+  {
+    "id": "ev_16",
+    "investigation_id": "e1faa7f8-3c82-4811-9485-2bc83932701b",
+    "tool": "search_logs",
+    "source": "loki",
+    "args": {
+      "limit": 20,
+      "match": null,
+      "window": "incident",
+      "severity": "warn"
+    },
+    "rendered_query": null,
+    "window": null,
+    "status": "budget_exhausted",
+    "error": "budget_exhausted: the tool budget is used up; write your report now",
+    "result": {
+      "error": "budget_exhausted: the tool budget is used up; write your report now",
+      "status": "budget_exhausted",
+      "evidence_id": "ev_16"
+    },
+    "stats": {},
+    "duration_ms": 0,
+    "created_at": "2026-12-04T20:58:18.276Z"
+  }
+]

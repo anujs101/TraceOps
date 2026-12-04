@@ -1,0 +1,602 @@
+{
+  "investigation_id": "71dddd72-5c4b-4349-8081-d4c6702d1a5f",
+  "report": {
+    "gaps": [
+      "pool_max (configured pool ceiling) was not retrieved, so 'at its limit' rests on pool_used maxing at 10 with idle at 0 and pending queuing.",
+      "db_operation_p95 / database query latency could not be queried: the call was refused with budget_exhausted (ev_11).",
+      "A second metric query was refused with budget_exhausted (ev_12); request_rate and CPU/memory saturation metrics were not checked.",
+      "pool_timeout_rate over the baseline window returned empty (ev_10), so the pre-incident timeout rate is unknown.",
+      "log_patterns over the baseline window returned empty (ev_13), so baseline log content was not sampled.",
+      "search_logs calls for specific error text and surrounding context were refused with budget_exhausted (ev_15, ev_16).",
+      "Not checked: per-instance breakdown, deployment/config changes around 18:59, and database-side connection limits."
+    ],
+    "status": "probable_cause",
+    "summary": "Database connection pool exhaustion in demo-service caused the incident: the pool filled to its ceiling with no idle connections, queued acquisition requests and connection-timeout errors appeared, and only then did HTTP p95 latency and 5xx ratio cross thresholds. Logs show a single new failure signature, \"timeout exceeded when trying to connect\", while info log volume stayed flat, so no traffic surge accompanied it. Query-side DB slowness and the pool's configured maximum could not be verified within the tool budget.",
+    "timeline": [
+      {
+        "at": "2026-12-04T18:57:27.298Z",
+        "event": "Baseline: pool_pending flat at its baseline value {pend_base_max}, pool timeout rate not present in the baseline window, 5xx ratio {err_base}, p95 latency about {lat_base_max} s.",
+        "evidence_ids": [
+          "ev_9",
+          "ev_3",
+          "ev_2"
+        ]
+      },
+      {
+        "at": "2026-12-04T18:58:42.298Z",
+        "event": "pool_used already at {used_before_sat} connections while pool_idle had dropped to {idle_before_sat} and p95 latency was still about {lat_base_max} s.",
+        "evidence_ids": [
+          "ev_5",
+          "ev_6",
+          "ev_2"
+        ]
+      },
+      {
+        "at": "2026-12-04T18:59:25.400Z",
+        "event": "First sampled error log line appears: \"request failed\" with \"timeout exceeded when trying to connect\".",
+        "evidence_ids": [
+          "ev_8"
+        ]
+      },
+      {
+        "at": "2026-12-04T18:59:27.298Z",
+        "event": "Pool saturated: {used_max} connections in use, {idle_last} idle, pool_pending at {pend_max} requests and pool_timeout_rate at {timeout_first} timeouts/s; p95 latency jumps to {lat_max} s and 5xx ratio to {err_first_inc}.",
+        "evidence_ids": [
+          "ev_5",
+          "ev_6",
+          "ev_4",
+          "ev_7",
+          "ev_2",
+          "ev_3"
+        ]
+      },
+      {
+        "at": "2026-12-04T18:59:42.298Z",
+        "event": "Detection window peak: p95 latency {lat_last} s, 5xx ratio {err_max}, pool_timeout_rate {timeout_max} timeouts/s, with {vol_err_sum} error log lines in the last step.",
+        "evidence_ids": [
+          "ev_2",
+          "ev_3",
+          "ev_7",
+          "ev_1"
+        ]
+      }
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp_1",
+        "category": "db_pool_exhaustion",
+        "statement": "Exhaustion of the database connection pool in demo-service caused the incident: all {used_max} connections were in use with {idle_last} idle, {pend_max} acquisition requests queued, and connection timeouts reached {timeout_max} timeouts/s, which surfaced as p95 latency of {lat_last} s and a 5xx ratio of {err_max}.",
+        "confidence": "high",
+        "supporting_observation_ids": [
+          "obs_1",
+          "obs_2",
+          "obs_3",
+          "obs_4",
+          "obs_5",
+          "obs_6",
+          "obs_7",
+          "obs_8",
+          "obs_11"
+        ],
+        "contradicting_observation_ids": []
+      },
+      {
+        "id": "hyp_2",
+        "category": "dependency_latency",
+        "statement": "A slowdown on the database side caused queries to hang and hold connections, driving latency to {lat_last} s and the 5xx ratio to {err_max}.",
+        "confidence": "low",
+        "supporting_observation_ids": [
+          "obs_5",
+          "obs_6"
+        ],
+        "contradicting_observation_ids": [
+          "obs_7",
+          "obs_1",
+          "obs_3",
+          "obs_4",
+          "obs_9"
+        ]
+      },
+      {
+        "id": "hyp_3",
+        "category": "cpu_saturation",
+        "statement": "CPU saturation in demo-service caused the latency rise to {lat_last} s and the 5xx ratio of {err_max}.",
+        "confidence": "low",
+        "supporting_observation_ids": [
+          "obs_5",
+          "obs_6"
+        ],
+        "contradicting_observation_ids": [
+          "obs_7",
+          "obs_1",
+          "obs_3",
+          "obs_4",
+          "obs_9"
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "id": "obs_1",
+        "values": [
+          {
+            "key": "used_first",
+            "field": "first",
+            "value": 0,
+            "evidence_id": "ev_5"
+          },
+          {
+            "key": "used_max",
+            "field": "max",
+            "value": 10,
+            "evidence_id": "ev_5"
+          }
+        ],
+        "statement": "pool_used climbed steadily from {used_first} connections at 18:57:27 to {used_max} at 18:59:27 and held there, while latency and errors were still normal.",
+        "evidence_ids": [
+          "ev_5"
+        ]
+      },
+      {
+        "id": "obs_2",
+        "values": [
+          {
+            "key": "idle_last",
+            "field": "last",
+            "value": 0,
+            "evidence_id": "ev_6"
+          }
+        ],
+        "statement": "pool_idle fell to {idle_last} by 18:59:27, leaving no free connections in the pool.",
+        "evidence_ids": [
+          "ev_6"
+        ]
+      },
+      {
+        "id": "obs_3",
+        "values": [
+          {
+            "key": "pend_base_max",
+            "field": "max",
+            "value": 0,
+            "evidence_id": "ev_9"
+          },
+          {
+            "key": "pend_max",
+            "field": "max",
+            "value": 59,
+            "evidence_id": "ev_4"
+          }
+        ],
+        "statement": "pool_pending was flat at {pend_base_max} throughout the baseline window and the first part of the incident, then jumped to {pend_max} requests at 18:59:27 and stayed there.",
+        "evidence_ids": [
+          "ev_9",
+          "ev_4"
+        ]
+      },
+      {
+        "id": "obs_4",
+        "values": [
+          {
+            "key": "timeout_first",
+            "field": "first",
+            "value": 6.871879790708525,
+            "evidence_id": "ev_7"
+          },
+          {
+            "key": "timeout_max",
+            "field": "max",
+            "value": 14.234186793559395,
+            "evidence_id": "ev_7"
+          }
+        ],
+        "statement": "pool_timeout_rate was {timeout_first} timeouts/s at the first incident point 18:59:27 and rose to {timeout_max} timeouts/s at 18:59:42.",
+        "evidence_ids": [
+          "ev_7"
+        ]
+      },
+      {
+        "id": "obs_5",
+        "values": [
+          {
+            "key": "lat_base_max",
+            "field": "series@2026-12-04T18:58:42.298Z",
+            "value": 0.008772300469483565,
+            "evidence_id": "ev_2"
+          },
+          {
+            "key": "lat_max",
+            "field": "series@2026-12-04T18:59:27.298Z",
+            "value": 2.1914819112470334,
+            "evidence_id": "ev_2"
+          },
+          {
+            "key": "lat_last",
+            "field": "max",
+            "value": 2.3542166038350776,
+            "evidence_id": "ev_2"
+          }
+        ],
+        "statement": "latency_p95 was flat near {lat_base_max} s up to 18:59:12, then reached {lat_max} s at 18:59:27 and {lat_last} s at 18:59:42.",
+        "evidence_ids": [
+          "ev_2"
+        ]
+      },
+      {
+        "id": "obs_6",
+        "values": [
+          {
+            "key": "err_base",
+            "field": "min",
+            "value": 0,
+            "evidence_id": "ev_3"
+          },
+          {
+            "key": "err_first_inc",
+            "field": "series@2026-12-04T18:59:27.298Z",
+            "value": 0.24309757752989758,
+            "evidence_id": "ev_3"
+          },
+          {
+            "key": "err_max",
+            "field": "max",
+            "value": 0.5144618795624282,
+            "evidence_id": "ev_3"
+          }
+        ],
+        "statement": "error_ratio_5xx was {err_base} at every point through 18:59:12, then reached {err_first_inc} at 18:59:27 and {err_max} at 18:59:42.",
+        "evidence_ids": [
+          "ev_3"
+        ]
+      },
+      {
+        "id": "obs_7",
+        "values": [
+          {
+            "key": "err_pat_count",
+            "field": "p1.count",
+            "value": 500,
+            "evidence_id": "ev_8"
+          }
+        ],
+        "statement": "Sampled incident error lines were all one pattern, \"request failed\" with exception \"timeout exceeded when trying to connect\" (service version 1.0.1), first seen at 18:59:25.400Z, with a sampled count of {err_pat_count}.",
+        "evidence_ids": [
+          "ev_8"
+        ]
+      },
+      {
+        "id": "obs_8",
+        "values": [
+          {
+            "key": "vol_err_sum",
+            "field": "error.sum",
+            "value": 870,
+            "evidence_id": "ev_1"
+          }
+        ],
+        "statement": "Error log volume in the last incident step was {vol_err_sum}, whereas the baseline window had no error lines at all.",
+        "evidence_ids": [
+          "ev_1",
+          "ev_14"
+        ]
+      },
+      {
+        "id": "obs_9",
+        "values": [
+          {
+            "key": "info_base_max",
+            "field": "info.max",
+            "value": 1752,
+            "evidence_id": "ev_14"
+          },
+          {
+            "key": "info_inc_max",
+            "field": "info.max",
+            "value": 1752,
+            "evidence_id": "ev_1"
+          }
+        ],
+        "statement": "Info log volume stayed essentially flat, peaking at {info_base_max} per minute in the baseline and {info_inc_max} per minute during the incident, so no new request load arrived.",
+        "evidence_ids": [
+          "ev_14",
+          "ev_1"
+        ]
+      },
+      {
+        "id": "obs_10",
+        "values": [
+          {
+            "key": "warn_base_max",
+            "field": "warn.max",
+            "value": 14,
+            "evidence_id": "ev_14"
+          },
+          {
+            "key": "warn_inc_max",
+            "field": "warn.max",
+            "value": 14,
+            "evidence_id": "ev_1"
+          }
+        ],
+        "statement": "Warn log volume was unchanged in magnitude: baseline max {warn_base_max} per minute versus incident max {warn_inc_max} per minute.",
+        "evidence_ids": [
+          "ev_14",
+          "ev_1"
+        ]
+      },
+      {
+        "id": "obs_11",
+        "values": [
+          {
+            "key": "used_before_sat",
+            "field": "series@2026-12-04T18:58:42.298Z",
+            "value": 6,
+            "evidence_id": "ev_5"
+          },
+          {
+            "key": "idle_before_sat",
+            "field": "series@2026-12-04T18:58:42.298Z",
+            "value": 1,
+            "evidence_id": "ev_6"
+          }
+        ],
+        "statement": "In the step preceding saturation, pool_used had already risen to {used_before_sat} connections while pool_idle had dropped to {idle_before_sat} and p95 latency was still about {lat_base_max}.",
+        "evidence_ids": [
+          "ev_5",
+          "ev_6",
+          "ev_2"
+        ]
+      }
+    ],
+    "recommendations": [
+      {
+        "risk": "medium",
+        "action": "Raise the database connection pool maximum and/or add a bounded wait queue with clear admission control so that acquisition requests do not pile up while connections are exhausted.",
+        "rationale": "The pool reached its ceiling with nothing idle and {pend_max} pending acquisitions; a larger pool or explicit admission limit reduces queuing and connect timeouts.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Add alerting on pool saturation (used/idle ratio and pool_timeout_rate) so saturation pages before HTTP latency and 5xx thresholds are breached.",
+        "rationale": "Pool metrics moved before the HTTP symptoms, so pool-level alerting gives earlier detection than the http-slo rules.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Audit code paths in version 1.0.1 for connection leaks and long-held connections, and add a hard acquire timeout with fast failure.",
+        "rationale": "Connections were exhausted with no idle ones and connect timeouts dominated the error pattern, so leaked or long-held connections must be verified and bounded.",
+        "hypothesis_id": "hyp_1"
+      },
+      {
+        "risk": "low",
+        "action": "Instrument and monitor database-side query latency (db_operation_p95) and pool_max, and review slow queries during pool saturation.",
+        "rationale": "A database-side slowdown could also hold connections and could not be verified within the budget; measuring it distinguishes acquisition bottlenecks from query execution those.",
+        "hypothesis_id": "hyp_2"
+      }
+    ]
+  },
+  "validation": "failed",
+  "violations": [
+    {
+      "path": "observations.10.statement",
+      "rule": "V3",
+      "message": "placeholder {lat_base_max} has no value"
+    }
+  ],
+  "warnings": [
+    {
+      "path": "observations.0.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:57:27\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.0.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:27\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.1.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:27\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.2.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:27\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.3.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:27\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.3.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:42\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.4.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:12\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.4.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:27\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.4.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:42\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.5.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:12\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.5.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:27\" — times belong in the timeline"
+    },
+    {
+      "path": "observations.5.statement",
+      "rule": "W-time",
+      "message": "time literal \"18:59:42\" — times belong in the timeline"
+    }
+  ],
+  "repair_attempted": true,
+  "attempts": [
+    {
+      "round": 0,
+      "warnings": [
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:57:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.1.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.2.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:42\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:12\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:42\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:12\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:42\" — times belong in the timeline"
+        }
+      ],
+      "validation": "failed",
+      "violations": [
+        {
+          "path": "timeline.1.event",
+          "rule": "V3",
+          "message": "unbound quantity \"6\" — use a {key} placeholder bound in values"
+        },
+        {
+          "path": "timeline.1.event",
+          "rule": "V3",
+          "message": "unbound quantity \"1\" — use a {key} placeholder bound in values"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "warnings": [
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:57:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.0.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.1.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.2.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.3.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:42\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:12\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.4.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:42\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:12\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:27\" — times belong in the timeline"
+        },
+        {
+          "path": "observations.5.statement",
+          "rule": "W-time",
+          "message": "time literal \"18:59:42\" — times belong in the timeline"
+        }
+      ],
+      "validation": "failed",
+      "violations": [
+        {
+          "path": "observations.10.statement",
+          "rule": "V3",
+          "message": "placeholder {lat_base_max} has no value"
+        }
+      ]
+    }
+  ]
+}

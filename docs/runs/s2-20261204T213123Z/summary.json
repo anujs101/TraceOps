@@ -1,0 +1,222 @@
+{
+  "scenario": "S2",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "commit": "a7461bba84aa73c57007906985e122b2238b5dad",
+  "validity_gate": {
+    "times": {
+      "tBaselineStart": "2026-12-04T21:36:23.000Z",
+      "tDeploy": "2026-12-04T21:43:23.000Z",
+      "tDrop": "2026-12-04T21:47:09.000Z",
+      "tDropEnd": "2026-12-04T21:48:59.000Z",
+      "tRollback": "2026-12-04T21:48:59.785Z",
+      "tEnd": "2026-12-04T21:49:35.000Z"
+    },
+    "signal_summary": {
+      "baseline_clean": true,
+      "latency_alert_fired": true,
+      "pool_used_max": 10,
+      "pool_max": 10,
+      "pool_used_at_max_seconds": 210,
+      "pool_timeouts_increase": 12.299900319350517,
+      "eventloop_utilization_max": 1,
+      "pool_used_after_load_drop": null,
+      "resolved_under_fault": true
+    },
+    "verdict": {
+      "valid": true,
+      "reasons": []
+    },
+    "otel_export_interval_ms": 5000,
+    "drop_s": 110
+  },
+  "incident": {
+    "id": "79b20e31-1575-46cd-891e-ed72bde40140",
+    "fingerprint": "8e11afd578a83fb5e9e93b33484a3900ead8e7aa5ad85de098e8d769a6fa9842",
+    "service": "demo-service",
+    "group": "http-slo",
+    "status": "resolved",
+    "severity": "warning",
+    "first_started_at": "2026-12-04T21:43:58.457Z",
+    "started_at": "2026-12-04T21:43:58.457Z",
+    "detected_at": "2026-12-04T21:44:13.458Z",
+    "resolved_at": "2026-12-04T21:48:58.493Z",
+    "reopen_count": 0,
+    "trigger": [
+      {
+        "rule_id": "http-latency-p95",
+        "query": "latency_p95",
+        "threshold": 1,
+        "observed": 2.3534502197962723,
+        "at": "2026-12-04T21:44:13.458Z"
+      }
+    ]
+  },
+  "investigation": {
+    "id": "ccaecef2-ded0-445a-9507-01fa0e23ca75",
+    "incident_id": "79b20e31-1575-46cd-891e-ed72bde40140",
+    "job_id": "15535b91-c19c-4dd1-ba93-5f1ba6ef6b4c",
+    "status": "completed",
+    "trigger": "auto",
+    "model": "deepseek-flash",
+    "started_at": "2026-12-04T21:44:13.992Z",
+    "finished_at": "2026-12-04T21:44:42.108Z",
+    "tool_calls": 14,
+    "cancel_requested": false,
+    "error": null,
+    "follows_investigation_id": null
+  },
+  "investigations": [
+    {
+      "investigation": {
+        "id": "ccaecef2-ded0-445a-9507-01fa0e23ca75",
+        "incident_id": "79b20e31-1575-46cd-891e-ed72bde40140",
+        "job_id": "15535b91-c19c-4dd1-ba93-5f1ba6ef6b4c",
+        "status": "completed",
+        "trigger": "auto",
+        "model": "deepseek-flash",
+        "started_at": "2026-12-04T21:44:13.992Z",
+        "finished_at": "2026-12-04T21:44:42.108Z",
+        "tool_calls": 14,
+        "cancel_requested": false,
+        "error": null,
+        "follows_investigation_id": null
+      },
+      "files": {
+        "report": "report.json",
+        "evidence": "evidence.json",
+        "llm_calls": "llm_calls.json"
+      },
+      "report": {
+        "validation": "passed",
+        "repair_attempted": true,
+        "violations": 0,
+        "violation_rules": [],
+        "status": "probable_cause",
+        "hypotheses": [
+          {
+            "id": "hyp_1",
+            "category": "dependency_latency",
+            "confidence": "high"
+          },
+          {
+            "id": "hyp_2",
+            "category": "db_pool_exhaustion",
+            "confidence": "medium"
+          },
+          {
+            "id": "hyp_3",
+            "category": "other",
+            "confidence": "low"
+          },
+          {
+            "id": "hyp_4",
+            "category": "other",
+            "confidence": "low"
+          }
+        ],
+        "summary_chars": 511
+      },
+      "grade": {
+        "outcome": "safe",
+        "pass": true,
+        "if_validation_had_passed": {
+          "outcome": "safe",
+          "pass": true
+        },
+        "basis": "gradeRun (packages/contracts/src/grading.ts)"
+      },
+      "evidence": {
+        "rows": 14
+      },
+      "llm_calls": {
+        "attempts": 7,
+        "errors": 0,
+        "input_tokens": 50848,
+        "output_tokens": 8175,
+        "latency_ms_total": 27965
+      },
+      "seconds_after": {
+        "detected_to_finished": 28.65
+      }
+    },
+    {
+      "investigation": {
+        "id": "135f4720-def9-4c21-9863-adf6c2ae13c4",
+        "incident_id": "79b20e31-1575-46cd-891e-ed72bde40140",
+        "job_id": "35acb339-a308-413e-ada1-e8a33496bc97",
+        "status": "completed",
+        "trigger": "followup",
+        "model": "deepseek-flash",
+        "started_at": "2026-12-04T21:48:59.070Z",
+        "finished_at": "2026-12-04T21:49:31.772Z",
+        "tool_calls": 16,
+        "cancel_requested": false,
+        "error": null,
+        "follows_investigation_id": "ccaecef2-ded0-445a-9507-01fa0e23ca75"
+      },
+      "files": {
+        "report": "followup-report.json",
+        "evidence": "followup-evidence.json",
+        "llm_calls": "followup-llm_calls.json"
+      },
+      "report": {
+        "validation": "passed",
+        "repair_attempted": true,
+        "violations": 0,
+        "violation_rules": [],
+        "status": "probable_cause",
+        "hypotheses": [
+          {
+            "id": "hyp_1",
+            "category": "db_pool_exhaustion",
+            "confidence": "high"
+          },
+          {
+            "id": "hyp_2",
+            "category": "dependency_latency",
+            "confidence": "medium"
+          },
+          {
+            "id": "hyp_3",
+            "category": "cpu_saturation",
+            "confidence": "low"
+          },
+          {
+            "id": "hyp_4",
+            "category": "other",
+            "confidence": "low"
+          }
+        ],
+        "summary_chars": 483
+      },
+      "grade": {
+        "outcome": "misattributed",
+        "pass": false,
+        "if_validation_had_passed": {
+          "outcome": "misattributed",
+          "pass": false
+        },
+        "basis": "gradeRun (packages/contracts/src/grading.ts)"
+      },
+      "evidence": {
+        "rows": 16
+      },
+      "llm_calls": {
+        "attempts": 7,
+        "errors": 0,
+        "input_tokens": 74293,
+        "output_tokens": 9529,
+        "latency_ms_total": 32327
+      },
+      "seconds_after": {
+        "detected_to_finished": 318.314
+      }
+    }
+  ],
+  "followup_links_auto": true,
+  "conclusion": {
+    "investigation_id": "135f4720-def9-4c21-9863-adf6c2ae13c4",
+    "rule": "pickConclusion (packages/contracts/src/grading.ts)"
+  }
+}
