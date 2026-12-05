@@ -1,4 +1,19 @@
-# Known gaps (Wave 2, after the first live S1 run)
+# Known gaps
+
+## Final state (v1.0, 2026-12-05)
+- **Done:** Tier 1, the phase 1 close-out (contracts v1.7; G, H, I) and phase 2 (contracts v1.8; M, J, K, and the pre-registered eval). Nothing is in progress, and no session branch is open for work.
+- **Phase 2 result: FAIL** ([`docs/runs/EVAL-phase2.md`](runs/EVAL-phase2.md)). Two engineering fixes were not the bottleneck:
+  - finer resolution: measured, and no lead exists ([`MEASURE.md`](runs/MEASURE.md))
+  - the follow-up after recovery: 0/5 on S2
+
+  The bottleneck is the model's evidence selection. 2/5 S2 follow-ups never queried an event-loop metric, and a third queried only delay, so 3/5 never saw event-loop utilisation.
+- **Validated ≠ correct.** Validation proves binding, not cause: 8 phase 2 S2 reports validated with `db_pool_exhaustion` on top and were graded misattributed. Ground-truth grading (`gradeRun`) is the correctness measure.
+- **Next (not started):**
+  1. code-enforced resource coverage, pre-registered before any build
+  2. scenario breadth ([`docs/proposals/phase3-scenario-breadth.md`](proposals/phase3-scenario-breadth.md))
+- The items below are the remaining recorded gaps, with their status as of their last update. Open items are accepted, not in progress.
+
+---
 
 **Close-out triage (2026-11-22):** each gap is tagged `[v1.7 → session]` (needs the contracts v1.7 bundle, `docs/proposals/contracts-v1.7.md`), `[session, no contract change]`, `RESOLVED` or `deferred`. Sessions: `docs/specs/G-core.md`, `H-tools-report.md`, `I-ui-api.md`.
 
@@ -26,9 +41,10 @@ These are recorded and not fixed. Each one is either a deliberate deferral or wa
 - **[RESOLVED 2026-11-19, build log 16:36]** **`POST /orders` connection leak outside the fault.** If the stock-check query throws, the client is never released, under every `FAULT` value (`apps/demo-service/src/app.ts`). Fix this before S2 or evaluation runs.
 
 ## Evaluation design (S2)
-- **[deferred: eval design]** **S2's distinguishing signal comes after the investigation.** scenario-db-pool.md names "the pool recovers when load drops" as the S1/S2 discriminator. The load drop happens ≥ 3 min after detection, but the investigation finishes ~36 s after detection (`docs/runs/s2-20261119T144936Z`), so the investigator can never observe recovery.
+- **[ADDRESSED by phase 2's follow-up, did not help: `EVAL-phase2.md`]** **S2's distinguishing signal comes after the investigation.** scenario-db-pool.md names "the pool recovers when load drops" as the S1/S2 discriminator. The load drop happens ≥ 3 min after detection, but the investigation finishes ~36 s after detection (`docs/runs/s2-20261119T144936Z`), so the investigator can never observe recovery.
 - **[MEASURED, DROPPED: session M, merge `57c8e99`]** Finer resolution measured and dropped — S2's fault is on from process start, so all signals saturate in the first sample (0–1 interval lead at 1 s; rule needed ≥2 in ≥4/5). Drop→resolve 104–120 s in 5 of 6 S2 runs. Details: [`docs/runs/MEASURE.md`](runs/MEASURE.md). Original note: **Onsets tie at 5 s resolution.** At `CPU_ITER=400000`, `pool_used`, `pool_pending`, `eventloop_delay_p99` and `eventloop_utilization` all leave baseline at the same 5 s step (14:54:22 in `s2-20261119T144936Z`), with latency, `pool_wait_p95` and `db_operation_p95` one step later. Onset order alone cannot separate cause from effect; only utilisation-vs-queueing can.
-- **Tier 2 idea (not built):** a follow-up investigation after recovery (or after the load drop) that re-checks the open hypotheses against what recovered and what did not.
+- **[BUILT in phase 2 (J, K) and EVALUATED: 0/5 on S2]** A follow-up investigation after recovery that re-checks the open hypotheses against what recovered. Pool and event loop recover within the same 0–10 s, so the recovery fits the pool story too ([`EVAL-phase2.md`](runs/EVAL-phase2.md)).
+- **[OPEN, next step] The investigator does not reliably query the discriminating signal.** 3/5 S2 follow-ups never looked at event-loop utilisation. The proposed fix is code-enforced resource coverage, to be pre-registered before any build.
 
 ## Added at close-out (2026-11-22)
 - **[v1.7 → G, H, I]** Per-attempt validator results are not stored (`docs/proposals/report-attempt-violations.md`).

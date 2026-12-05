@@ -1,4 +1,28 @@
-# Handoff: main (Phase 1 finished: README + CI), 2026-12-03
+# Handoff: main (final, v1.0), 2026-12-05
+
+## Final state (v1.0, 2026-12-05)
+- **Nothing is in progress.**
+  - All session work is merged on main: A–F, the G/H/I close-out (contracts v1.7) and phase 2 M/J/K (contracts v1.8).
+  - Tag `v1.0` is local. Nothing is pushed.
+- **Phase 2 is finished and recorded:**
+  - [`docs/runs/MEASURE.md`](../runs/MEASURE.md): finer resolution measured, no lead
+  - [`docs/runs/EVAL-phase2.md`](../runs/EVAL-phase2.md): 10/10 valid; FAIL on criteria 1 and 2, criterion 3 passes
+  - Per the pre-registration, nothing was tuned.
+- **Cross-phase finding:**
+  - Neither engineering fix was the bottleneck.
+  - The model's evidence selection is: 3/5 S2 follow-ups never looked at event-loop utilisation.
+  - Validated ≠ correct: 8 phase 2 S2 reports validated with the decoy on top.
+- **Next, not started:**
+  1. code-enforced resource coverage, pre-registered first, like `EVAL-phase2.md`
+  2. scenario breadth (`docs/proposals/phase3-scenario-breadth.md`, contracts v1.9; no v1.9 commit has landed)
+- **Baselines** (the `/verify` output is in the wrap-up commit's session): contracts 139, demo-service 64, app 648, web 80.
+- **Cleanup, optional:**
+  - every `session/*`, `fix/*` and `contracts/*` branch is merged and can be deleted
+  - no extra worktrees are attached to this checkout (`git worktree list` shows main only)
+  - the compose Postgres holds every stored run
+- Earlier sections below are history.
+
+# Earlier: Phase 1 finished (README + CI), 2026-12-03
 
 ## Phase 1 finish (2026-12-03)
 - **README.md, LICENSE (MIT), docs/assets/** (phase1-01/02 from the Nov 22 smoke, plus phase1-03-repair-fixed from the live run).

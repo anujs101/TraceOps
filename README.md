@@ -2,13 +2,21 @@
 
 [![CI](https://github.com/anujs101/TraceOps/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anujs101/TraceOps/actions/workflows/ci.yml)
 
-**An AI incident investigator that has to prove what it says.** TraceOps watches a service's metrics (Prometheus) and logs (Loki). When a symptom rule fires, it opens an incident and an LLM investigates it with four fixed query tools. The model's report must bind every claim and every number to telemetry our code actually queried. A deterministic validator then decides whether the report is proven. Reports that fail are stored and shown as **Unvalidated**, never silently fixed.
+**An AI incident investigator that has to prove what it says.** TraceOps watches a service's metrics (Prometheus) and logs (Loki). When a symptom rule fires, it opens an incident and an LLM investigates it with four fixed query tools. The model's report must bind every claim and every number to telemetry our code actually queried. A deterministic validator then decides whether the report is **validated**, meaning every number and claim is bound to evidence. It does not decide whether the cause is right; ground-truth grading does that. Reports that fail are stored and shown as **Unvalidated**, never silently fixed.
 
 **The test it is built around: cause vs. effect.** Two staged incidents look the same from the alert: p95 latency goes over 1 s and the database connection pool is full.
 - **S1, connection leak:** a deploy forgets to release connections. The pool is the cause.
 - **S2, CPU burn:** a deploy starves the Node event loop. The pool fills up only as a side effect, because requests hold connections while they wait for the CPU.
 
 A good investigator says `db_pool_exhaustion` for S1 and `cpu_saturation` for S2, even though both show a full pool. Today TraceOps passes S1 and does not yet pass S2. The numbers are under [Results](#results).
+
+**Headline result, across phases.** Two engineering fixes were not the bottleneck:
+- **Finer resolution:** measured, and no lead exists. At 1 s export, event-loop utilisation leads the pool by 0–1 intervals ([`MEASURE.md`](docs/runs/MEASURE.md)).
+- **A follow-up investigation after recovery:** 0/5 S2 follow-ups put `cpu_saturation` on top ([`EVAL-phase2.md`](docs/runs/EVAL-phase2.md)).
+
+The bottleneck is the model's evidence selection. 2/5 S2 follow-ups never queried any event-loop metric, and a third queried only event-loop delay. So 3/5 never looked at event-loop utilisation, the signal that separates S1 from S2.
+
+Validated means every number and claim is bound to telemetry TraceOps actually queried — it does not mean the cause is right. That's why runs are also graded against ground truth: in Phase 2, 8 S2 reports validated with the decoy (`db_pool_exhaustion`) on top and were graded misattributed.
 
 ![Investigation page: a validated S1 report, every number linked to evidence](docs/assets/phase1-02-investigation.png)
 <sub>A validated S1 report (`s1-20261119T203158Z`, round 3; still validated under contracts v1.7). Every highlighted number opens the query and raw result behind it.</sub>
@@ -136,6 +144,16 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same steps 
 
 ## Results
 
+**Across phases.** S2 stayed at 0 correct in every round, through every change:
+
+| what changed | S2 result | record |
+|---|---|---|
+| prompt and validator rounds (round 2, round 3) | 0/3 and 0/3 official; 1/3 each with `cpu_saturation` on top | [`EVAL.md`](docs/runs/EVAL.md), [`EVAL-round3.md`](docs/runs/EVAL-round3.md) |
+| finer export resolution (phase 2, measured, no LLM) | no usable lead: 0–1 interval at 1 s | [`MEASURE.md`](docs/runs/MEASURE.md) |
+| follow-up investigation after recovery (phase 2) | 0/5 follow-ups with `cpu_saturation` on top | [`EVAL-phase2.md`](docs/runs/EVAL-phase2.md) |
+
+Neither engineering fix was the bottleneck. The model's evidence selection is: 3/5 S2 follow-ups never looked at event-loop utilisation (2 queried no event-loop metric, and 1 queried only delay). Validation and correctness are separate measurements: 8 phase 2 S2 reports **validated** with the decoy on top and were graded **misattributed**.
+
 All numbers are from live runs on one laptop: the demo service, its load, the observability stack and TraceOps, with DeepSeek `deepseek-flash` as the model. Each run is first checked by a **validity gate** (`scenarioValid`: did the fault really happen?). A run counts as correct only if its report **validated** and its top hypothesis matches ground truth (`gradeRun`, [`grading.ts`](packages/contracts/src/grading.ts)). There is no LLM judge. Raw run records are in [`docs/runs/`](docs/runs/).
 
 **Contracts v1.7 tightened the validator after these runs.** Since v1.7, V3 also checks `{key}`s in timeline events. Re-running every stored report through the current validator (read-only, no LLM) flipped two S1 runs from *validated* to *unvalidated*:
@@ -198,7 +216,8 @@ All 12 runs passed the validity gate. Detection to report took 30–35 s, with 5
   - **Criterion 3:** the follow-ups validate more often than the initial reports.
 - **Why the follow-up doesn't help:**
   - **Pool and CPU recover together.** After the load drop, the pool unblocks and the event loop leaves saturation within the same 0–10 s, so the recovery is consistent with the pool story too. The follow-ups say so ("everything recovered together …").
-  - **The model often skips the CPU signal.** 2/5 S2 follow-ups never queried an event-loop metric at all.
+  - **The model often skips the CPU signal.** 2/5 S2 follow-ups never queried an event-loop metric at all, and a third queried only `eventloop_delay_p99`, so 3/5 never saw event-loop utilisation.
+- **Validated is not correct.** 4/5 S2 initial reports and 4/5 S2 follow-ups validated with `db_pool_exhaustion` on top, so 8 reports were graded misattributed. The validator checks that every number is bound to evidence. It does not check the cause.
 
 Per the pre-registration, nothing is tuned in response within phase 2.
 
@@ -229,8 +248,12 @@ TraceOps was built with Claude Code over a few days. Most of the code was writte
 
 Everything known to be missing or wrong is in [`docs/known-gaps.md`](docs/known-gaps.md), each item with its status.
 
-- **Phase 2: S2 done properly.** Make cause vs. effect decidable: a utilisation-vs-queueing comparison (finer onset resolution was [measured and dropped](docs/runs/MEASURE.md): 0–1 interval lead at 1 s), plus a follow-up investigation after the load drop that re-checks open hypotheses against what recovered. Then repeat the evaluation with more runs. *Status:* the follow-up was built and evaluated ([`EVAL-phase2.md`](docs/runs/EVAL-phase2.md)). It failed: 0/5 S2 follow-ups chose `cpu_saturation`, because CPU and pool recover together after the load drop.
-- **Phase 3:** a traces tool (a fifth tool; the existing four stay unchanged), more scenarios beyond database pool problems, multi-agent investigation, and similar-incident retrieval (validated, human-confirmed reports only; matches are leads, never evidence).
+- **Phase 2 (done, measured): FAIL on S2.**
+  - Finer onset resolution was [measured and dropped](docs/runs/MEASURE.md): 0–1 interval lead at 1 s.
+  - The follow-up investigation after recovery was built and evaluated ([`EVAL-phase2.md`](docs/runs/EVAL-phase2.md)): 0/5 S2 follow-ups chose `cpu_saturation`. CPU and pool recover together after the load drop, and 3/5 follow-ups never looked at event-loop utilisation.
+- **Next: code-enforced resource coverage.** Before the model may report, the code requires that each saturable resource's utilisation (e.g. event-loop utilisation next to the pool) has been queried. This is a gate in the tool loop, not a prompt hint. It will be pre-registered with fixed success criteria before any build, as phase 2 was. Not started.
+- **Then: scenario breadth.** Four more scenarios (slow dependency, bad-config errors, a legitimate traffic spike, a memory leak), each with its own decoy, to test whether the investigator generalises beyond the DB pool: [`docs/proposals/phase3-scenario-breadth.md`](docs/proposals/phase3-scenario-breadth.md) (proposed, contracts v1.9).
+- **Later:** a traces tool (a fifth tool; the existing four stay unchanged), multi-agent investigation, and similar-incident retrieval (validated, human-confirmed reports only; matches are leads, never evidence).
 
 ## License
 
